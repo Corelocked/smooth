@@ -81,7 +81,7 @@ hotspot, VPN, battery saver, muting the microphones, and what a second screen sh
 While a USB stick, a card or an external disk is plugged in, it has a line there to open or eject it.
 
 **The language of the keyboard** stands next to them as soon as you have more than one: a click opens the list, the wheel
-goes to the next. The clock can have seconds and other dates, the batteries of your Bluetooth devices can be small rings, and with
+goes to the next. The clock can have seconds and other dates, the batteries of your Bluetooth devices can be small rings or larger ones on an island of their own, and with
 the drivers of [BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) also those of mice, keyboards and headsets with a receiver of their own, and what
 you do not need can be hidden, all under *Settings → Islands*.
 

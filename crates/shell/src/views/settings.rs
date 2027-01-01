@@ -326,6 +326,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Ai => tr("AI limits"),
         Island::Github => "GitHub",
         Island::ScreenTime => tr("Screen time"),
+        Island::Batteries => tr("Batteries of devices"),
         Island::Wallpaper => tr("Wallpaper"),
         Island::ShowDesktop => tr("Show desktop"),
     }
@@ -864,7 +865,8 @@ fn islands(l: &mut List) {
             );
         }
     }
-    if st.net.bluetooth.is_some() || cfg.status.receivers {
+    // On an island of their own they are not here as well.
+    if (st.net.bluetooth.is_some() || cfg.status.receivers) && cfg.bar.zone(Island::Batteries).is_none() {
         l.toggle(tr("Batteries of devices"), tr("A small ring for each one that is connected"), cfg.status.devices, |c| c.status.devices ^= true);
     }
     // Only in this version of Smooth, and so only in English.
@@ -1468,6 +1470,7 @@ mod tests {
             "bar.tray_pins",
             "bar.tray_order",
             "bar.by_tray",
+            "bar.met_batteries",
             "bar.tray_hidden",
             "pill.words",
             "pill.quiet",

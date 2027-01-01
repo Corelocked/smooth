@@ -85,7 +85,8 @@ pub fn merge(devices: &mut [Bluetooth], found: Vec<Found>) -> Vec<Bluetooth> {
         }
     }
     rest.retain(|f| {
-        if !f.bluetooth || f.container != 0 {
+        // A controller has a switch for how it is connected, and its receiver keeps the last level for a while.
+        if f.container != 0 || !f.bluetooth && f.kind != DeviceKind::Gamepad {
             return true;
         }
         let like: Vec<usize> = (0..devices.len()).filter(|i| !taken.contains(i) && devices[*i].connected && alike(&devices[*i].name, &f.name)).collect();
@@ -157,6 +158,16 @@ mod tests {
         let rest = merge(&mut own, vec![found("Logitech LIFT Mouse", 0, true, 40), found("Renamed", 2, true, 77), found("Anything", 3, true, 9)]);
         assert_eq!(levels(&own), [("LIFT", Some(40)), ("Buds", Some(80)), ("Old", None)], "what Windows says comes first");
         assert!(rest.is_empty());
+    }
+    #[test]
+    fn a_controller_is_not_there_twice_after_its_switch_was_moved() {
+        let pad = || Found { kind: DeviceKind::Gamepad, ..found("8BitDo Ultimate 2 Wireless", 0, false, 100) };
+        let mut own = vec![paired("8BitDo Ultimate 2 Wireless", 1, true, Some(90))];
+        assert!(merge(&mut own, vec![pad()]).is_empty());
+        assert_eq!(levels(&own), [("8BitDo Ultimate 2 Wireless", Some(90))]);
+        // Only paired, it is there through its receiver.
+        let mut own = vec![paired("8BitDo Ultimate 2 Wireless", 1, false, None)];
+        assert_eq!(levels(&merge(&mut own, vec![pad()])), [("8BitDo Ultimate 2 Wireless", Some(100))]);
     }
     #[test]
     fn one_that_has_not_told_its_level_is_shown_without() {
