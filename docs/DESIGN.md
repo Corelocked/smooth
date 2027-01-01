@@ -196,7 +196,15 @@ Windows keeps the battery of a headset, and of anything with the battery service
 Reading it asks nothing of the device itself. `core/bluetooth.rs` finds out which device that belongs to: both carry the same container number, and only
 without one the names decide. It is read when the quick settings open. While there are rings on the bar, Windows also tells when a device comes or
 goes, and the levels are read then and every ten minutes. Without the rings nothing listens. What makers send in their own way, mostly
-to a receiver in a USB port, is not known to Windows and not shown.
+to a receiver in a USB port, is not known to Windows.
+
+Those are asked by the drivers of BatteryHub, which are C++ and stay as they are in `crates/drivers/vendor`. They run in a second process,
+`smooth --batteries`: they wait for answers, and one that crashes must not take the bar along. It prints a line of JSON when something is new and ends
+when its input is closed, but not in the middle of a look, which would leave a Logitech G435 without sound. They look once a minute, and not while
+nobody is at the computer, because that would keep the screen on. While BatteryHub itself runs they leave the devices to it and read its `status.json`.
+
+`core/batteryhub.rs` puts both together. The drivers know Bluetooth devices too: these are found by their number, or else by the words of their name,
+and only get a level where Windows has none.
 
 ## Sticks and disks
 

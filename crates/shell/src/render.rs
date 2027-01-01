@@ -1060,7 +1060,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         stepped: None,
     };
     let wifi = |s: &str, signal, secure, known, connected| os::net::Wifi { ssid: s.into(), signal, secure, known, connected, profile: String::new() };
-    let bt = |n: u128, name: &str, kind, connected, battery| os::net::Bluetooth { name: name.into(), connected, battery, kind, container: n, audio: n < 4 };
+    let bt = |n: u128, name: &str, kind, connected, battery| os::net::Bluetooth { name: name.into(), connected, battery, kind, container: n, audio: n < 4, via: "" };
     let vpn = |name: &str, connected| os::vpn::Vpn { name: name.into(), connected };
     st.net = os::net::Net {
         online: true,
@@ -1085,6 +1085,9 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
             bt(3, "Car", DeviceKind::Speaker, false, None),
             bt(5, "Keyboard", DeviceKind::Keyboard, false, None),
         ],
+        others: [("Gaming mouse", DeviceKind::Mouse, Some(45)), ("Gaming headset", DeviceKind::Headphones, None)]
+            .map(|(name, kind, level)| os::net::Bluetooth { audio: false, via: "2.4 GHz", ..bt(0, name, kind, true, level) })
+            .into(),
         ..Default::default()
     };
     let layout = |id, language: &str, region: &str, name: &str| smooth_core::keyboard::Layout { id, language: language.into(), region: region.into(), name: name.into(), ..Default::default() };

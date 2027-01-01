@@ -75,6 +75,7 @@ fn main() {
                 guard::ended(pid, Duration::from_secs(10));
             }
         }
+        smooth_platform::batteryhub::ARG => smooth_platform::batteryhub::serve(&args[1..]),
         "--install" => end(install::install()),
         "--uninstall" => end(install::uninstall()),
         "--claude-statusline" => install::claude_line(),

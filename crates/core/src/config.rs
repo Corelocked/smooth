@@ -852,8 +852,12 @@ pub struct Status {
     pub calendar: bool,
     pub hidden: Vec<Symbol>,
     pub battery_percent: Percentage,
-    /// A ring for the battery of each Bluetooth device that is connected.
+    /// A ring for the battery of each device that is connected.
     pub devices: bool,
+    /// Ask those with a receiver of their own for their batteries.
+    pub receivers: bool,
+    /// Ask a Logitech G435 also while it plays something, which stops for a moment then.
+    pub g435_during_audio: bool,
     pub keyboard: Shows,
     /// The pill names the new language when it changes.
     pub keyboard_pill: bool,
@@ -1209,6 +1213,8 @@ impl Default for Status {
             hidden: vec![],
             battery_percent: Percentage::Always,
             devices: false,
+            receivers: true,
+            g435_during_audio: false,
             keyboard: Shows::Auto,
             keyboard_pill: true,
         }

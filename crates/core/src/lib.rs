@@ -2,6 +2,7 @@
 pub mod agents;
 pub mod applist;
 pub mod banner;
+pub mod batteryhub;
 pub mod blink;
 pub mod bluetooth;
 pub mod bubble;

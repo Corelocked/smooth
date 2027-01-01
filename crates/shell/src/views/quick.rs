@@ -648,12 +648,13 @@ fn bluetooth(ui: &mut Ui, mut a: Rect) {
     let foot = a.cut_bottom(36.0);
     ui.button(foot, Some(g::ADD), tr("Devices"), Kind::Normal, Act::Url(DEVICES.into()));
     a.cut_bottom(10.0);
-    if !on {
+    let n = st.net.devices.len() + st.net.others.len();
+    if n > 0 {
+        ui.out.body = Some((a, n as f32 * 48.0));
+    } else if !on {
         ui.empty(a, g::BLUETOOTH, tr("Bluetooth is off"), "");
-    } else if st.net.devices.is_empty() {
-        ui.empty(a, g::BLUETOOTH, tr("No paired devices"), "");
     } else {
-        ui.out.body = Some((a, st.net.devices.len() as f32 * 48.0));
+        ui.empty(a, g::BLUETOOTH, tr("No paired devices"), "");
     }
 }
 
@@ -794,6 +795,12 @@ pub fn body(ui: &mut Ui, q: Quick) {
                     None => (if d.connected { tr("Connected") } else { tr("Paired") }, c.dim),
                 };
                 line(ui, r, (Tile::Bluetooth, device_glyph(d.kind)), &d.name, (sub, col), d.connected, d.battery, device(st, d));
+            }
+            // They have nothing to do with Bluetooth, so there is nothing to switch.
+            for d in &st.net.others {
+                let r = a.cut_top(48.0).inset(0.0, 2.0);
+                let how = if d.via.is_empty() { tr("Connected") } else { d.via };
+                line(ui, r, (Tile::Bluetooth, device_glyph(d.kind)), &d.name, (how, c.dim), true, d.battery, None);
             }
         }
         Quick::Vpn => {
