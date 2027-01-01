@@ -217,6 +217,8 @@ fn replace_pictures(have: &mut HashMap<isize, Rc<Bitmap>>, new: Vec<(isize, os::
 struct Devices {
     /// Whether Windows tells about those that come and go.
     watched: bool,
+    /// What the drivers were told last: see `net::Cmd::Receivers`.
+    receivers: Option<bool>,
     /// One has come since they were read.
     fresh: bool,
     /// When to read them again.
@@ -454,6 +456,7 @@ impl App {
         st.claude_ready = crate::install::claude_ready();
         st.autostart = crate::install::autostart();
         st.installed = crate::install::installed();
+        st.winrust = smooth_platform::winrust::parts();
         media::quiet(&st.cfg.pill.quiet);
         let to = Services {
             audio: audio::start(link.post(Msg::Sound)),
@@ -562,7 +565,7 @@ impl App {
             apps_at: None,
             apps_again: vec![],
             config_at,
-            devices: Devices { watched: false, fresh: false, next: Instant::now() },
+            devices: Devices { watched: false, receivers: None, fresh: false, next: Instant::now() },
             memory: store::load(&crate::update::memory_file()),
             pins_were: vec![],
             quit: false,
@@ -1051,7 +1054,7 @@ impl App {
             Tick::Files => {
                 let q = self.st.draft(Field::Search).trim().to_string();
                 if self.st.cfg.search.files && q.chars().count() >= 2 {
-                    jobs::files(&self.link, q, self.st.cfg.search.everything);
+                    jobs::files(&self.link, q, self.st.cfg.search.everything, self.st.cfg.tools.winrust);
                 }
             }
             Tick::Towns => {
@@ -1120,7 +1123,7 @@ impl App {
                 }
             }
             Tick::Update => {
-                if self.st.cfg.general.updates {
+                if crate::update::OFFERED && self.st.cfg.general.updates {
                     if !self.st.update.busy() {
                         crate::update::look(&self.link);
                     }
@@ -1384,6 +1387,10 @@ impl App {
     }
     /// The rings for batteries hear at once who comes and goes. What is left in them is read now and then, while they are seen.
     fn look_at_devices(&mut self) {
+        let receivers = self.st.cfg.status.receivers.then_some(self.st.cfg.status.g435_during_audio);
+        if std::mem::replace(&mut self.devices.receivers, receivers) != receivers {
+            let _ = self.to.net.send(net::Cmd::Receivers(receivers));
+        }
         let on = self.st.cfg.status.devices && self.visible;
         if on != self.devices.watched {
             (self.devices.watched, self.devices.next) = (on, Instant::now());
@@ -3382,6 +3389,9 @@ impl App {
         }
     }
     pub fn look_for_update(&mut self) {
+        if !crate::update::OFFERED {
+            return;
+        }
         if !self.st.update.busy() {
             self.st.update.stage = Stage::Looking;
             self.dirty |= topic::UPDATE;

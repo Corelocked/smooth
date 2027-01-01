@@ -83,6 +83,13 @@ fn stop(file: &Path) -> Done {
 pub fn installed() -> bool {
     exe() == home().join("smooth.exe")
 }
+/// Whether this was downloaded under a name such as `smooth-batteryhub-setup (1).exe`. Opening it installs it then.
+pub fn is_setup() -> bool {
+    named_setup(&exe())
+}
+fn named_setup(exe: &Path) -> bool {
+    exe.file_stem().is_some_and(|n| n.to_string_lossy().to_lowercase().contains("setup"))
+}
 /// Install from inside the running program. A second process does it, as this one has to leave for the installed copy.
 pub fn begin() -> Done {
     Command::new(exe()).arg("--install").spawn().map(drop).map_err(wrong)
@@ -328,8 +335,18 @@ pub fn claude_line() {
 
 #[cfg(test)]
 mod tests {
-    use super::{copy, starts};
+    use super::{copy, named_setup, starts};
     use std::path::Path;
+
+    #[test]
+    fn the_name_makes_it_a_setup() {
+        for yes in [r"C:\Downloads\smooth-batteryhub-setup.exe", r"C:\Downloads\Smooth-Setup (1).exe"] {
+            assert!(named_setup(Path::new(yes)), "{yes}");
+        }
+        for no in [r"C:\Programs\Smooth\smooth.exe", r"C:\setup\smooth.exe", ""] {
+            assert!(!named_setup(Path::new(no)), "{no}");
+        }
+    }
 
     #[test]
     fn notices_that_the_copy_to_start_is_gone() {

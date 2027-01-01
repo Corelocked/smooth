@@ -7,6 +7,7 @@ pub mod apps;
 pub mod ask;
 pub mod audio;
 pub mod badges;
+pub mod batteryhub;
 pub mod calendars;
 pub mod clipboard;
 pub mod copilot;
@@ -41,6 +42,7 @@ pub mod vault;
 pub mod vpn;
 pub mod wallpaper;
 pub mod web;
+pub mod winrust;
 pub mod wins;
 
 use std::sync::Arc;

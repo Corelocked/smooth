@@ -2,6 +2,7 @@
 pub mod agents;
 pub mod applist;
 pub mod banner;
+pub mod batteryhub;
 pub mod blink;
 pub mod bluetooth;
 pub mod bubble;
@@ -43,6 +44,7 @@ pub mod toast;
 pub mod tray_menu;
 pub mod usage;
 pub mod wheel;
+pub mod winrust;
 
 pub use smooth_shapes::{color, geom, rect, Rect};
 

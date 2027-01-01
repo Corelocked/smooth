@@ -791,6 +791,8 @@ pub struct State {
     pub autostart: bool,
     /// This is the copy that `--install` made.
     pub installed: bool,
+    /// What of WinRust was there at the start.
+    pub winrust: os::winrust::Parts,
     /// How far the settings were moved from the middle of the screen.
     pub settings_at: (f32, f32),
 }
@@ -971,6 +973,7 @@ impl State {
             claude_ready: false,
             autostart: false,
             installed: false,
+            winrust: Default::default(),
             settings_at: (0.0, 0.0),
         }
     }

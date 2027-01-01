@@ -22,6 +22,8 @@ pub struct Bluetooth {
     pub container: u128,
     /// Whether it can be asked to connect. Whatever makes no sound decides that for itself.
     pub audio: bool,
+    /// How it is connected, where that is not Bluetooth.
+    pub via: &'static str,
 }
 
 /// One way a device is paired. Many are there twice, once for each sort of Bluetooth.
@@ -132,8 +134,8 @@ pub fn devices(paired: Vec<Paired>, levels: &[Level], sound: &[(u128, bool)]) ->
 }
 
 /// Those with a ring on the bar. There is room for three, and what is nearly empty matters most.
-pub fn rings(devices: &[Bluetooth]) -> Vec<(&Bluetooth, u8)> {
-    let mut all: Vec<_> = devices.iter().filter(|d| d.connected).filter_map(|d| Some((d, d.battery?))).collect();
+pub fn rings<'a>(devices: impl IntoIterator<Item = &'a Bluetooth>) -> Vec<(&'a Bluetooth, u8)> {
+    let mut all: Vec<_> = devices.into_iter().filter(|d| d.connected).filter_map(|d| Some((d, d.battery?))).collect();
     while all.len() > 3 {
         let fullest = (0..all.len()).max_by_key(|i| all[*i].1).unwrap_or(0);
         all.remove(fullest);

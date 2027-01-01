@@ -58,6 +58,7 @@ fn main() {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     smooth_core::i18n::set_language(util::system_look().language);
     match first {
+        "" if install::is_setup() => end(install::install()),
         "" | "--try" => run(first == "--try"),
         "--render" => {
             if let Err(e) = render::run(&args[1..]) {
@@ -75,6 +76,7 @@ fn main() {
                 guard::ended(pid, Duration::from_secs(10));
             }
         }
+        smooth_platform::batteryhub::ARG => smooth_platform::batteryhub::serve(&args[1..]),
         "--install" => end(install::install()),
         "--uninstall" => end(install::uninstall()),
         "--claude-statusline" => install::claude_line(),

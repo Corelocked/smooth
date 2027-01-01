@@ -424,8 +424,8 @@ pub fn wallpapers(link: &Link) {
 }
 
 static QUERY: AtomicU64 = AtomicU64::new(0);
-/// `everything`: ask the program of that name first, if it runs.
-pub fn files(link: &Link, query: String, everything: bool) {
+/// `everything`, `winrust`: ask the program of that name first, if it runs.
+pub fn files(link: &Link, query: String, everything: bool, winrust: bool) {
     let link = link.clone();
     let turn = QUERY.fetch_add(1, SeqCst) + 1;
     thread("files", move || {
@@ -438,12 +438,12 @@ pub fn files(link: &Link, query: String, everything: bool) {
             }
             return;
         }
-        let mut hits = os::files::search(&query, MAX).unwrap_or_default();
+        let mut hits = os::files::search(&query, MAX, winrust).unwrap_or_default();
         if current() {
             link.send(Msg::Files(query.clone(), hits.clone()));
         }
         if hits.len() < MAX && current() {
-            let more = os::files::elsewhere(&query, MAX - hits.len());
+            let more = os::files::elsewhere(&query, MAX - hits.len(), winrust);
             if !more.is_empty() && current() {
                 hits.extend(more);
                 link.send(Msg::Files(query, hits));

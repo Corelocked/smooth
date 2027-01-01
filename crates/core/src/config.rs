@@ -343,13 +343,20 @@ pub enum Tool {
     Settings,
 }
 /// Those programs. Empty is the one of Windows.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Tools {
     pub task_manager: String,
     pub file_manager: String,
     /// Gets the address of the page, such as `ms-settings:display`.
     pub settings: String,
+    /// Use the settings and the file search of WinRust where they are installed.
+    pub winrust: bool,
+}
+impl Default for Tools {
+    fn default() -> Tools {
+        Tools { task_manager: String::new(), file_manager: String::new(), settings: String::new(), winrust: true }
+    }
 }
 impl Tools {
     pub fn slot(&mut self, t: Tool) -> &mut String {
@@ -852,8 +859,12 @@ pub struct Status {
     pub calendar: bool,
     pub hidden: Vec<Symbol>,
     pub battery_percent: Percentage,
-    /// A ring for the battery of each Bluetooth device that is connected.
+    /// A ring for the battery of each device that is connected.
     pub devices: bool,
+    /// Ask those with a receiver of their own for their batteries.
+    pub receivers: bool,
+    /// Ask a Logitech G435 also while it plays something, which stops for a moment then.
+    pub g435_during_audio: bool,
     pub keyboard: Shows,
     /// The pill names the new language when it changes.
     pub keyboard_pill: bool,
@@ -1209,6 +1220,8 @@ impl Default for Status {
             hidden: vec![],
             battery_percent: Percentage::Always,
             devices: false,
+            receivers: true,
+            g435_during_audio: false,
             keyboard: Shows::Auto,
             keyboard_pill: true,
         }

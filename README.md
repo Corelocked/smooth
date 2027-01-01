@@ -56,6 +56,8 @@ its file is, or uninstalls it. One slip of the fingers does no harm, nor does Ru
 What you chose for the same letters before comes first. Pinned apps can be dragged into order, and onto one another to make a folder.
 Below them are all apps, as tiles or as a list with letters. Start opens out of the pill, at its button or in the middle of the screen, and the web is
 searched with the engine you like, or with an address of your own.
+Files come from the index of Windows, or from that of [Everything](https://www.voidtools.com) or [WinRust](https://github.com/HuhDept/WinRust). Where the settings of
+WinRust are installed, they open for the pages they have. *Settings → General → Programs* has a switch for it.
 
 **Alt+Tab** shows live windows. Type to filter, press a number to jump, Delete or Ctrl+W to close.
 
@@ -79,7 +81,8 @@ hotspot, VPN, battery saver, muting the microphones, and what a second screen sh
 While a USB stick, a card or an external disk is plugged in, it has a line there to open or eject it.
 
 **The language of the keyboard** stands next to them as soon as you have more than one: a click opens the list, the wheel
-goes to the next. The clock can have seconds and other dates, the batteries of your Bluetooth devices can be small rings, and what
+goes to the next. The clock can have seconds and other dates, the batteries of your Bluetooth devices can be small rings, and with
+the drivers of [BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) also those of mice, keyboards and headsets with a receiver of their own, and what
 you do not need can be hidden, all under *Settings → Islands*.
 
 ![Light theme: weather, home panel and Start](docs/images/light.jpg)

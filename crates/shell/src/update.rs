@@ -46,6 +46,9 @@ pub fn clean_beside(exe: &Path) {
     }
 }
 
+/// Not in this version: the next one of Smooth would come without the drivers for the batteries.
+pub const OFFERED: bool = false;
+
 pub fn look(link: &Link) {
     let link = link.clone();
     thread("update", move || {
