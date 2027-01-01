@@ -10,3 +10,7 @@ there too, is not included.
 
 To bring them up to date, copy `src/drivers/*`, `src/devices.cpp`, `src/hid.cpp` and the headers they include over the old ones, and write the new
 commit down here.
+
+The level of a G435 comes from its voltage. The bridge turns that into a percentage with the table of
+[g435-hub](https://github.com/minchiki/g435-hub) (MIT, © 2026 G435 Hub contributors), whose lower half was measured on a real headset. While it is
+on its charger the voltage, and so the percentage, is too high.

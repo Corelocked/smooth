@@ -34,3 +34,31 @@ impl Drop for Drivers {
         unsafe { drivers_stop() }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    extern "C" {
+        fn drivers_g435(mv: i32, charging: *mut bool) -> i32;
+    }
+    /// For each voltage the level, and whether it is taken for charging. The first one is the first since the start.
+    fn g435(all: &[i32]) -> Vec<(i32, bool)> {
+        let one = |mv: i32| {
+            let mut charging = false;
+            (unsafe { drivers_g435(mv, &mut charging) }, charging)
+        };
+        one(0);
+        all.iter().map(|mv| one(*mv)).collect()
+    }
+    #[test]
+    fn knows_what_the_voltage_of_a_g435_means() {
+        // Measured by g435-hub: one night without the charger, and a while on it.
+        let night = g435(&[3750, 3735, 3720, 3705, 3702, 3699, 3690, 3672, 3624, 3555, 3450, 3318]);
+        assert!(night.iter().all(|r| !r.1) && night.windows(2).all(|w| w[0].0 >= w[1].0), "{night:?}");
+        assert_eq!((night[0].0, night[11].0), (41, 0));
+        assert_eq!(g435(&[3810, 3912, 3939, 3945, 3978, 3999, 4005]).iter().map(|r| r.1).collect::<Vec<_>>(), [false, true, true, true, true, true, true]);
+        // In small steps, and after it is taken off. A full one that was on its charger before the start is noticed too.
+        assert_eq!(g435(&[3900, 3925, 3950, 3952, 3930, 3920]).iter().map(|r| r.1).collect::<Vec<_>>(), [false, false, true, true, false, false]);
+        assert_eq!(g435(&[4182, 4182, 4190, 4165, 4163, 4140]).iter().map(|r| r.1).collect::<Vec<_>>(), [true, true, true, false, false, false]);
+        assert_eq!(g435(&[4140, 4125]), [(94, false), (93, false)]);
+    }
+}

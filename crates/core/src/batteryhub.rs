@@ -10,6 +10,8 @@ pub struct Found {
     pub kind: DeviceKind,
     /// `None` until it has told it.
     pub percent: Option<u8>,
+    /// On power, and not full yet. Not every device tells.
+    pub charging: bool,
     /// How it is connected, in a word that needs no translation.
     pub via: &'static str,
     /// Its number in Windows; 0 if BatteryHub does not say.
@@ -47,7 +49,7 @@ pub fn read(json: &str) -> Vec<Found> {
             _ if has(&["USB"]) => "USB",
             _ => "",
         };
-        Some(Found { name: name.into(), kind, percent, via, container, bluetooth })
+        Some(Found { name: name.into(), kind, percent, charging: d["charging"].as_bool() == Some(true), via, container, bluetooth })
     };
     all["devices"].as_array().map_or(vec![], |d| d.iter().filter_map(one).collect())
 }
@@ -66,19 +68,20 @@ fn alike(a: &str, b: &str) -> bool {
 
 /// Give the Bluetooth devices the levels that Windows does not know. What is left over are devices of their own.
 pub fn merge(devices: &mut [Bluetooth], found: Vec<Found>) -> Vec<Bluetooth> {
-    let fill = |d: &mut Bluetooth, percent| {
+    let fill = |d: &mut Bluetooth, f: &Found| {
         if d.connected {
-            d.battery = d.battery.or(percent);
+            d.battery = d.battery.or(f.percent);
+            d.charging |= f.charging;
         }
     };
     // By their number first, so that a name does not take what belongs to another device of the model.
     let mut taken = vec![];
     let mut rest = vec![];
-    // Windows lists those with Bluetooth, so without a level there is nothing to add.
-    for f in found.into_iter().filter(|f| !f.bluetooth || f.percent.is_some()) {
+    // Windows lists those with Bluetooth, so there has to be something to add.
+    for f in found.into_iter().filter(|f| !f.bluetooth || f.percent.is_some() || f.charging) {
         match devices.iter().position(|d| f.container != 0 && d.container == f.container) {
             Some(i) => {
-                fill(&mut devices[i], f.percent);
+                fill(&mut devices[i], &f);
                 taken.push(i);
             }
             None => rest.push(f),
@@ -93,7 +96,7 @@ pub fn merge(devices: &mut [Bluetooth], found: Vec<Found>) -> Vec<Bluetooth> {
         match like[..] {
             [] => true,
             [i] => {
-                fill(&mut devices[i], f.percent);
+                fill(&mut devices[i], f);
                 taken.push(i);
                 false
             }
@@ -101,7 +104,7 @@ pub fn merge(devices: &mut [Bluetooth], found: Vec<Found>) -> Vec<Bluetooth> {
             _ => like.iter().any(|i| devices[*i].battery.is_none()),
         }
     });
-    let mut rest: Vec<_> = rest.into_iter().map(|f| Bluetooth { name: f.name, connected: true, battery: f.percent, kind: f.kind, via: f.via, ..Default::default() }).collect();
+    let mut rest: Vec<_> = rest.into_iter().map(|f| Bluetooth { name: f.name, connected: true, battery: f.percent, charging: f.charging, kind: f.kind, via: f.via, ..Default::default() }).collect();
     rest.sort_by_key(|d| d.name.to_lowercase());
     rest
 }
@@ -184,6 +187,17 @@ mod tests {
         let mut own = vec![paired("Pad", 1, true, None), paired("Pad", 2, true, Some(50))];
         assert_eq!(levels(&merge(&mut own, vec![found("Pad", 0, true, 40)])), [("Pad", Some(40))]);
         assert_eq!(levels(&own), [("Pad", None), ("Pad", Some(50))]);
+    }
+    #[test]
+    fn says_what_is_charging() {
+        let json = r#"{"devices": [{"name": "Mouse", "percent": 40, "charging": true}, {"name": "Pad", "percent": 90, "charging": false}, {"name": "Old", "percent": 5}]}"#;
+        assert_eq!(read(json).iter().map(|f| f.charging).collect::<Vec<_>>(), [true, false, false]);
+        // Windows knows the level, and only the driver that it goes up. One that is away does not charge here.
+        let mut own = vec![paired("Pad", 1, true, Some(50)), paired("Buds", 2, false, None), paired("Silent", 3, true, None)];
+        let on = |name: &str, n, percent| Found { charging: true, percent, ..found(name, n, true, 0) };
+        let rest = merge(&mut own, vec![on("Pad", 1, Some(51)), on("Buds", 2, Some(9)), on("Silent", 3, None), Found { bluetooth: false, ..on("Mouse", 0, Some(40)) }]);
+        assert_eq!(own.iter().map(|d| (d.battery, d.charging)).collect::<Vec<_>>(), [(Some(50), true), (None, false), (None, true)]);
+        assert_eq!(rest.iter().map(|d| (d.battery, d.charging)).collect::<Vec<_>>(), [(Some(40), true)]);
     }
     #[test]
     fn names_are_compared_by_words() {

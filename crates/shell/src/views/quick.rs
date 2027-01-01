@@ -367,8 +367,8 @@ fn wide_tile(ui: &mut Ui, r: Rect, t: Tile) {
         }
         Tile::Bluetooth => {
             let on = n.bluetooth.unwrap_or(false);
-            // Of several the one that needs charging first.
-            let device = n.devices.iter().filter(|d| d.connected).min_by_key(|d| d.battery.unwrap_or(u8::MAX));
+            // Of several the one that needs charging first, and does not get it yet.
+            let device = n.devices.iter().filter(|d| d.connected).min_by_key(|d| (d.charging, d.battery.unwrap_or(u8::MAX)));
             let device = device.map(|d| d.battery.map_or(d.name.clone(), |v| format!("{} · {}", smooth_core::i18n::percent(v), d.name)));
             let sub = match &device {
                 _ if n.bluetooth.is_none() => tr("Not available"),
@@ -562,6 +562,14 @@ fn drive(ui: &mut Ui, r: Rect, d: &Drive) {
     }
 }
 
+/// How a device is connected, and whether it is being charged.
+fn charging(how: &str, d: &Bluetooth) -> String {
+    if d.charging {
+        format!("{how} · {}", tr("Charging"))
+    } else {
+        how.into()
+    }
+}
 /// What the battery is doing, in words.
 pub fn battery(b: &smooth_platform::power::Battery) -> String {
     if b.charging {
@@ -794,13 +802,13 @@ pub fn body(ui: &mut Ui, q: Quick) {
                     Some(a) => (if a.connect { tr("Could not connect") } else { tr("That did not work") }, c.warn),
                     None => (if d.connected { tr("Connected") } else { tr("Paired") }, c.dim),
                 };
-                line(ui, r, (Tile::Bluetooth, device_glyph(d.kind)), &d.name, (sub, col), d.connected, d.battery, device(st, d));
+                line(ui, r, (Tile::Bluetooth, device_glyph(d.kind)), &d.name, (&charging(sub, d), col), d.connected, d.battery.map(|b| (b, d.charging)), device(st, d));
             }
             // They have nothing to do with Bluetooth, so there is nothing to switch.
             for d in &st.net.others {
                 let r = a.cut_top(48.0).inset(0.0, 2.0);
                 let how = if d.via.is_empty() { tr("Connected") } else { d.via };
-                line(ui, r, (Tile::Bluetooth, device_glyph(d.kind)), &d.name, (how, c.dim), true, d.battery, None);
+                line(ui, r, (Tile::Bluetooth, device_glyph(d.kind)), &d.name, (&charging(how, d), c.dim), true, d.battery.map(|b| (b, d.charging)), None);
             }
         }
         Quick::Vpn => {
@@ -853,7 +861,7 @@ fn under_way(connect: bool) -> &'static str {
 }
 /// Something that can be connected, and how things stand. Without anything to do it is left alone.
 #[allow(clippy::too_many_arguments)]
-fn line(ui: &mut Ui, r: Rect, (t, glyph): (Tile, char), name: &str, (sub, col): (&str, smooth_core::color::Color), on: bool, battery: Option<u8>, act: Option<Act>) {
+fn line(ui: &mut Ui, r: Rect, (t, glyph): (Tile, char), name: &str, (sub, col): (&str, smooth_core::color::Color), on: bool, battery: Option<(u8, bool)>, act: Option<Act>) {
     let c = ui.c;
     let mut q = r.inset(12.0, 0.0);
     ui.p.icon(glyph, q.cut_left(20.0), 15.0, if on { c.accent } else { c.dim });
@@ -869,9 +877,9 @@ fn line(ui: &mut Ui, r: Rect, (t, glyph): (Tile, char), name: &str, (sub, col): 
         Some(_) => ui.p.icon(g::RIGHT, q.cut_right(12.0), 11.0, c.faint),
         None => {}
     }
-    if let Some(b) = battery {
+    if let Some((b, charging)) = battery {
         q.cut_right(if act.is_some() { 10.0 } else { 0.0 });
-        ui.right(&smooth_core::i18n::percent(b), q.cut_right(44.0), 12.5, 600, device_color(b, &c));
+        ui.right(&smooth_core::i18n::percent(b), q.cut_right(44.0), 12.5, 600, device_color(b, charging, &c));
     }
     q.cut_right(8.0);
     ui.text(name, rect(q.x, q.y + 4.0, q.w, 20.0), 13.0, 600, c.text);

@@ -11,7 +11,8 @@
 - **Batteries of wireless devices.** The drivers of [BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) are built in, so mice, keyboards,
   headsets and controllers with a 2.4 GHz receiver show their charge, not only Bluetooth devices. BatteryHub itself is not needed. Which devices work
   depends on [its drivers](crates/drivers).
-- **A pill for the batteries.** Up to six devices, each with a ring and its percentage. Switch it on under *Settings → Islands → On the bar → Batteries of devices*.
+- **A pill for the batteries.** Up to six devices, each with a ring and its percentage. A green ring with a bolt is charging, for devices that
+  report it. Switch it on under *Settings → Islands → On the bar → Batteries of devices*.
 - **WinRust.** If you have [WinRust](https://github.com/HuhDept/WinRust) installed, Smooth searches files with it and opens its Settings for the pages
   it has. WinRust is not included. The switch is under *Settings → General → Programs*.
 - **Antigravity's limits.** Next to those of Claude and Codex, once you switch on *Settings → AI limits → Ask Antigravity for its limits*. It needs Google's
