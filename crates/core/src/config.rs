@@ -343,13 +343,20 @@ pub enum Tool {
     Settings,
 }
 /// Those programs. Empty is the one of Windows.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Tools {
     pub task_manager: String,
     pub file_manager: String,
     /// Gets the address of the page, such as `ms-settings:display`.
     pub settings: String,
+    /// Use the settings and the file search of WinRust where they are installed.
+    pub winrust: bool,
+}
+impl Default for Tools {
+    fn default() -> Tools {
+        Tools { task_manager: String::new(), file_manager: String::new(), settings: String::new(), winrust: true }
+    }
 }
 impl Tools {
     pub fn slot(&mut self, t: Tool) -> &mut String {

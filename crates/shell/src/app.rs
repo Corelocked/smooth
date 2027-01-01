@@ -456,6 +456,7 @@ impl App {
         st.claude_ready = crate::install::claude_ready();
         st.autostart = crate::install::autostart();
         st.installed = crate::install::installed();
+        st.winrust = smooth_platform::winrust::parts();
         media::quiet(&st.cfg.pill.quiet);
         let to = Services {
             audio: audio::start(link.post(Msg::Sound)),
@@ -1053,7 +1054,7 @@ impl App {
             Tick::Files => {
                 let q = self.st.draft(Field::Search).trim().to_string();
                 if self.st.cfg.search.files && q.chars().count() >= 2 {
-                    jobs::files(&self.link, q, self.st.cfg.search.everything);
+                    jobs::files(&self.link, q, self.st.cfg.search.everything, self.st.cfg.tools.winrust);
                 }
             }
             Tick::Towns => {

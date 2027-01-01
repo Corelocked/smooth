@@ -56,6 +56,8 @@ its file is, or uninstalls it. One slip of the fingers does no harm, nor does Ru
 What you chose for the same letters before comes first. Pinned apps can be dragged into order, and onto one another to make a folder.
 Below them are all apps, as tiles or as a list with letters. Start opens out of the pill, at its button or in the middle of the screen, and the web is
 searched with the engine you like, or with an address of your own.
+Files come from the index of Windows, or from that of [Everything](https://www.voidtools.com) or [WinRust](https://github.com/HuhDept/WinRust). Where the settings of
+WinRust are installed, they open for the pages they have. *Settings → General → Programs* has a switch for it.
 
 **Alt+Tab** shows live windows. Type to filter, press a number to jump, Delete or Ctrl+W to close.
 

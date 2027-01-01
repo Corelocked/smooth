@@ -42,6 +42,7 @@ pub mod vault;
 pub mod vpn;
 pub mod wallpaper;
 pub mod web;
+pub mod winrust;
 pub mod wins;
 
 use std::sync::Arc;

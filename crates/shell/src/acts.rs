@@ -17,7 +17,7 @@ use smooth_core::stash::StashKind;
 use smooth_core::store::{OwnEvent, Todo};
 use smooth_core::toast::Click;
 use smooth_core::{feeds, quickadd, rect, Rect};
-use smooth_platform::{apps, audio, clipboard, desks, media, net, notify, power, stats, taskbar, tray, util, vault, wallpaper, wins};
+use smooth_platform::{apps, audio, clipboard, desks, media, net, notify, power, stats, taskbar, tray, util, vault, wallpaper, winrust, wins};
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT;
 
@@ -39,6 +39,12 @@ pub fn launch(tools: &Tools, target: &str) {
         if let Some(p) = tools.chosen(t).filter(|p| std::path::Path::new(p).is_file()) {
             util::run(p, &words, false);
             return;
+        }
+        let page = smooth_core::winrust::page(target).filter(|_| t == Tool::Settings && tools.winrust);
+        if let Some((program, page)) = winrust::settings().zip(page) {
+            if util::run(&program, page, false) {
+                return;
+            }
         }
     }
     util::open(target);

@@ -346,6 +346,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "tools.task_manager",
             "tools.file_manager",
             "tools.settings",
+            "tools.winrust",
         ],
         Page::Look => &[
             "look.theme",
@@ -557,9 +558,15 @@ fn general(l: &mut List) {
 /// The three programs of Windows another one can take the place of.
 fn stand_ins(l: &mut List) {
     l.section(tr("Programs"));
+    // Like other names, that of the program is the same in every language.
+    let (has, on) = (l.ui.st.winrust, l.ui.st.cfg.tools.winrust);
+    if has != Default::default() {
+        l.toggle("WinRust", "Use its settings and its file search where they are installed", on, |c| c.tools.winrust ^= true);
+    }
     for (t, title) in [(Tool::TaskManager, tr("Task Manager")), (Tool::Files, tr("File manager")), (Tool::Settings, tr("Windows settings"))] {
         match l.ui.st.cfg.tools.chosen(t) {
             Some(p) => l.button(title, p, tr("Reset"), Act::Set(Rc::new(move |c| c.tools.slot(t).clear()))),
+            None if t == Tool::Settings && has.settings && on => l.button(title, "WinRust", tr("Choose"), Act::ChooseTool(t)),
             None => l.button(title, tr("The one that comes with Windows"), tr("Choose"), Act::ChooseTool(t)),
         }
     }
@@ -1055,7 +1062,8 @@ fn search(l: &mut List) {
         let fits = cfg.search.own.is_empty() || site(&cfg.search.own).is_some();
         l.field(tr("Address of the search"), if fits { tr("With %s where your words go") } else { tr("This is not an address with %s in it") }, Field::Engine, "https://example.com/?q=%s");
     }
-    l.toggle(tr("Find files"), tr("Uses the index Windows already keeps"), cfg.search.files, |c| c.search.files ^= true);
+    let index = if st.winrust.search && cfg.tools.winrust { "WinRust" } else { tr("Uses the index Windows already keeps") };
+    l.toggle(tr("Find files"), index, cfg.search.files, |c| c.search.files ^= true);
     if cfg.search.files {
         l.toggle("Everything", tr("While that program is running, it finds the files, on all disks"), cfg.search.everything, |c| c.search.everything ^= true);
     }
