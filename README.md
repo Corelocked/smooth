@@ -1,7 +1,23 @@
 <p align="center"><img src="docs/images/banner.webp" width="100%" alt="The bar over three wallpapers: its glass takes their colours while the pill shows music, a message and the volume"></p>
 <h1 align="center">Smooth</h1>
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
-<p align="center"><a href="https://github.com/fursonek/smooth/releases/latest">Download</a> · <a href="https://discord.gg/ypYdthMUR6">Discord</a> · <a href="CHANGELOG.md">What is new</a></p>
+<p align="center"><a href="https://github.com/Corelocked/smooth/releases/latest">Download</a> · <a href="https://github.com/fursonek/smooth">The original Smooth</a> · <a href="CHANGELOG.md">What is new</a></p>
+
+> **This is an unofficial version of [Smooth](https://github.com/fursonek/smooth)**, with the additions below. It is not made or supported by the
+> authors of Smooth, BatteryHub or WinRust, so please report problems [here](https://github.com/Corelocked/smooth) and not to them.
+
+## What this version adds
+
+- **Batteries of wireless devices.** The drivers of [BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) are built in, so mice, keyboards,
+  headsets and controllers with a 2.4 GHz receiver show their charge, not only Bluetooth devices. BatteryHub itself is not needed. Which devices work
+  depends on [its drivers](crates/drivers).
+- **A pill for the batteries.** Up to six devices, each with a ring and its percentage. Switch it on under *Settings → Islands → On the bar → Batteries of devices*.
+- **WinRust.** If you have [WinRust](https://github.com/HuhDept/WinRust) installed, Smooth searches files with it and opens its Settings for the pages
+  it has. WinRust is not included. The switch is under *Settings → General → Programs*.
+- **Antigravity's limits.** Next to those of Claude and Codex, once you switch on *Settings → AI limits → Ask Antigravity for its limits*. It needs Google's
+  `agy`, installed and signed in. [More about it](#limits-from-anywhere).
+
+Everything else is Smooth 0.7.1, and the rest of this page is about both.
 
 ![Dark theme: quick settings, home panel and Start above the bar](docs/images/dark.jpg)
 
@@ -10,8 +26,6 @@ written in Rust, drawn by the compositor that Windows itself uses. No browser en
 
 > **State: 0.7, early.** It runs, and it is careful with your taskbar, but it is young, so expect
 > rough edges. `smooth --try` starts it next to the normal taskbar and changes nothing.
-
-<p align="center"><a href="https://discord.gg/ypYdthMUR6"><img src="docs/images/discord.webp" width="100%" alt="Join us on Discord: get help, show your desktop, talk to the people who build it"></a></p>
 
 ## What it does
 
@@ -68,7 +82,7 @@ Tapping a text field calls the keyboard of Windows, and the bar and its panels m
 quiet until little is left. A click shows how much of every limit is left, when it starts over, and whether it will last at
 this pace. Those who want more on the bar can have a ring with the symbol of the service for each account, numbers, names, and the session together
 with the week. With many accounts the panel can put those of one service together. The numbers come from what other programs keep on your computer: [T3 Code](https://github.com/pingdotgg/t3code)
-(every account you use in it, also when it works in WSL), the Claude app, Claude Code, Codex, Orca, or [any file or address of your own](#limits-from-anywhere).
+(every account you use in it, also when it works in WSL), the Claude app, Claude Code, Codex, Antigravity, Orca, or [any file or address of your own](#limits-from-anywhere).
 
 **Agents.** If you let several of them work in T3 Code, the pill can tell you when one is done, has a question or needs your
 permission, and a click opens that thread. Sessions of GitHub Copilot, in its app or in a terminal, and those of OpenCode or OpenChamber can do the same. Off until you switch it on
@@ -82,7 +96,7 @@ While a USB stick, a card or an external disk is plugged in, it has a line there
 
 **The language of the keyboard** stands next to them as soon as you have more than one: a click opens the list, the wheel
 goes to the next. The clock can have seconds and other dates, the batteries of your Bluetooth devices can be small rings or larger ones on an island of their own, and with
-the drivers of [BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) also those of mice, keyboards and headsets with a receiver of their own, and what
+the drivers of [BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) also those of mice, keyboards, headsets and controllers with a receiver of their own, and what
 you do not need can be hidden, all under *Settings → Islands*.
 
 ![Light theme: weather, home panel and Start](docs/images/light.jpg)
@@ -166,8 +180,10 @@ Replacing a part of the system is only acceptable if it can never leave you with
 
 ## Getting it
 
-Download `smooth.exe` from the [latest release](https://github.com/fursonek/smooth/releases/latest), or `smooth-arm64.exe` for a PC with
-an ARM processor. It is one file:
+Download the file that ends in `-setup.exe` from the [latest release](https://github.com/Corelocked/smooth/releases/latest) and double-click it. It installs Smooth for your
+Windows account and starts it. If you already have Smooth, this one takes its place and keeps your settings.
+
+To try it first, take the zip instead. The program in it is one file:
 
 ```
 smooth.exe --try        beside the Windows taskbar, no keys taken
@@ -178,33 +194,31 @@ smooth.exe --install    copies it to your programs, with a shortcut
 The last one is also a button under *Settings → General* while Smooth is not installed.
 
 The file is not signed, so Windows may warn about it the first time. To build it yourself, get [Rust](https://rustup.rs) and the
-Visual Studio C++ build tools, and run `cargo build --release`; the program is then in `target\release`.
+Visual Studio C++ build tools, and run `cargo build --release` on the branch [`feature/winrust`](https://github.com/Corelocked/smooth/tree/feature/winrust); the program is then in `target\release`.
 
-**If Microsoft Defender calls it a trojan**, first check that your file is the published one. In PowerShell, this should print the sum
-that the [release page](https://github.com/fursonek/smooth/releases) shows next to the file:
+**If Microsoft Defender calls it a trojan**, first check that your file is the published one. In PowerShell, in the folder
+with the download, this should print the sum that the [release page](https://github.com/Corelocked/smooth/releases) shows next to the file:
 
 ```
-(Get-FileHash .\smooth.exe -Algorithm SHA256).Hash
+(Get-FileHash .\smooth-*-setup.exe -Algorithm SHA256).Hash
 ```
 
 If it differs, do not run the file. If it is the same, you have the published file, and Microsoft can look at it again: send it as
 a [suspected false alarm](https://www.microsoft.com/wdsi/filesubmission), with the name Defender gave. Names that end in `!ml` come from
 machine learning and not from a known virus, but only Microsoft can take the detection back. Please leave Defender switched on.
 
-From 0.6.0 on, each release also carries a proof that GitHub built it from this source:
-`gh attestation verify smooth.exe -R fursonek/smooth`.
-
 `--quit` ends it, and `--uninstall` (or *Installed apps* in Windows) removes it, with everything it added elsewhere. Settings, to-dos and the rest live in
 `%LOCALAPPDATA%\Smooth`; `config.toml` can be edited by hand, and a change counts as soon as the file is saved. They are only deleted if you say so.
 *Settings → Privacy* writes the settings into a file for another PC, and reads them from one.
 
-Needs Windows 11, on x64 or ARM64. It is made on build 26300 and used on others.
+Needs Windows 11 on a 64-bit Intel or AMD processor. There is no build for ARM.
 
-**Updates** come from inside. When there is a new version, the pill says so; a click shows what is new, and *Update now* brings
-it. Smooth is back within a second or two, with the timer still running. If the new version does not start, the old one takes its place
-again. Nothing is installed without that click, and *Settings → About* has a switch to stop looking.
+**Updates** do not come by themselves in this version, because an update of the original Smooth would remove what was added. Look at the
+[releases](https://github.com/Corelocked/smooth/releases) now and then, and install a newer one over the old.
 
 ## What it costs
+
+Measured by the author of Smooth with the original, which has fewer parts. The file of this version is between 5 and 6 MB.
 
 Release build, Ryzen 7 9800X3D, Radeon RX 7900 XTX, Windows 11 build 26300, December 2026:
 
@@ -222,25 +236,22 @@ time at rest comes from reading the load for the islands every two seconds, and 
 
 ## Privacy
 
-There is no telemetry and no account. One thing is on from the start, and can be switched off under *Settings → About*: a few times a
-day Smooth asks GitHub whether there is a new version. GitHub sees what it sees of every visitor, an address and the name of the program. Everything
-else talks to the network only once you switch it on:
+There is no telemetry and no account, and this version does not look for updates. Smooth only talks to the network for what you switch on:
 
 | | |
 |---|---|
-| New versions | nothing about you or your computer, to [GitHub](https://github.com/fursonek/smooth/releases) |
 | Weather, and the air if you ask for it | what you type to find your town, then its coordinates (or those of where you are, to about a kilometre, if you choose that), to [Open-Meteo](https://open-meteo.com) |
 | GitHub activity | your public contributions page, once you enter a user name |
 | Calendars | the `.ics` addresses you add |
 | Lyrics | title and artist of each song you play, once, to [LRCLIB](https://lrclib.net) |
-| AI plan limits | the `https://` addresses you add, if any; Claude Code and Codex ask their own makers when you let Smooth start them |
+| AI plan limits | the `https://` addresses you add, if any; Claude Code, Codex and Antigravity ask their own makers when you let Smooth start them |
 
 Login codes are found by looking at notifications on your computer, stay there, and are never written to the disk unless you
 pin one. The clipboard list, pictures included, is a folder on your computer and nothing else, encrypted for your Windows account; a picture
 you drag out or open is an ordinary file from then on. The list can be switched off, and
 leaves out what password managers mark as private, and text that looks like an access key. AI plan limits come from files T3 Code, the Claude app, Codex and, if you
 switch it on, Orca keep on your computer and from the status line of Claude Code, which you can connect and disconnect in the settings. If you allow it there, Smooth
-also starts Claude Code and Codex now and then, hidden, to ask them how much is left. They use their own sign-in; Smooth never signs in anywhere,
+also starts Claude Code, Codex and the `agy` of Antigravity now and then, hidden, to ask them how much is left. They use their own sign-in; Smooth never signs in anywhere,
 and never reads the keys of another program. The pictures of people in notifications come from the list of notifications Windows keeps, which
 is only read while the home panel, the pill or login codes need it.
 
@@ -323,6 +334,9 @@ runs that one command of it, at most every ten minutes and only while the limits
 The film and the banner above are code too: see [`film`](film).
 
 ## Licence
+
+Smooth is by [fursonek](https://github.com/fursonek/smooth) and contributors, the drivers for batteries by
+[krisgfx9](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) and contributors, WinRust by [HuhDept](https://github.com/HuhDept/WinRust) and contributors.
 
 The program is free software under the [GNU GPL, version 3](LICENSE). `motion`, `shapes` and `compose` can be used in anything, under
 MIT or Apache 2.0. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0.
