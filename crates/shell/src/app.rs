@@ -1391,12 +1391,12 @@ impl App {
         if std::mem::replace(&mut self.devices.receivers, receivers) != receivers {
             let _ = self.to.net.send(net::Cmd::Receivers(receivers));
         }
-        let on = self.st.cfg.status.devices && self.visible;
+        let on = self.st.cfg.bar.rings(&self.st.cfg.status) && self.visible;
         if on != self.devices.watched {
             (self.devices.watched, self.devices.next) = (on, Instant::now());
             let _ = self.to.net.send(net::Cmd::WatchDevices(on));
         }
-        if on && self.shows(|i| i == Island::Status) && !self.game {
+        if on && self.shows(|i| matches!(i, Island::Status | Island::Batteries)) && !self.game {
             self.at(Tick::Devices, self.devices.next);
         } else {
             self.cancel(Tick::Devices);

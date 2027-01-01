@@ -223,6 +223,7 @@ pub enum Island {
     Ai,
     Github,
     ScreenTime,
+    Batteries,
     Wallpaper,
     Tray,
     Desktops,
@@ -242,6 +243,7 @@ impl Island {
         Island::Ai,
         Island::Github,
         Island::ScreenTime,
+        Island::Batteries,
         Island::Wallpaper,
         Island::Tray,
         Island::Desktops,
@@ -565,6 +567,8 @@ pub struct Bar {
     pub tray_hidden: Vec<String>,
     /// An arrow next to the pinned ones opens the others, instead of the quick settings.
     pub tray_arrow: bool,
+    /// The rings for batteries have been given an island, or taken off theirs. Whoever had them before there was one gets it once.
+    pub met_batteries: bool,
 }
 
 /// Where a screen differs from the others. What is not said here follows the settings for all of them.
@@ -656,6 +660,7 @@ impl Bar {
         if self.zone(i) == to {
             return;
         }
+        self.met_batteries |= i == Island::Batteries;
         for z in Self::ZONES {
             self.row_mut(z).retain(|x| *x != i);
         }
@@ -707,6 +712,10 @@ impl Bar {
             s.without.clear();
         }
     }
+    /// Whether there are rings for the batteries of devices, beside the clock or on an island of their own.
+    pub fn rings(&self, status: &Status) -> bool {
+        status.devices || self.zone(Island::Batteries).is_some()
+    }
     /// Whether there is something for the island of the tray.
     pub fn has_tray(&self) -> bool {
         self.tray_arrow || !self.tray_pins.is_empty()
@@ -717,6 +726,14 @@ impl Bar {
             let row = self.row_mut(self.zone(Island::Status).unwrap_or_default());
             let at = row.iter().position(|i| *i == Island::Status).unwrap_or(0);
             row.insert(at, Island::Tray);
+        }
+    }
+    /// The rings beside the clock move next to it, the first time there is an island for them.
+    fn place_batteries(&mut self) {
+        if !std::mem::replace(&mut self.met_batteries, true) && self.zone(Island::Batteries).is_none() {
+            let row = self.row_mut(self.zone(Island::Status).unwrap_or_default());
+            let at = row.iter().position(|i| *i == Island::Status).unwrap_or(0);
+            row.insert(at, Island::Batteries);
         }
     }
     pub fn toggle_tray_pin(&mut self, key: &str) {
@@ -1072,6 +1089,8 @@ pub struct Ai {
     /// Ask Claude Code itself, which starts it for a moment. The same for Codex.
     pub ask_claude: bool,
     pub ask_codex: bool,
+    /// Ask the program Antigravity has for the terminal.
+    pub ask_antigravity: bool,
     /// Read what Orca writes down.
     pub orca: bool,
     /// Files and https addresses with numbers of one's own.
@@ -1195,6 +1214,7 @@ impl Default for Bar {
             by_tray: vec![],
             tray_hidden: vec![],
             tray_arrow: false,
+            met_batteries: false,
         }
     }
 }
@@ -1329,6 +1349,7 @@ impl Default for Ai {
             codex: true,
             ask_claude: false,
             ask_codex: false,
+            ask_antigravity: false,
             orca: false,
             sources: vec![],
             number: Number::Fullest,
@@ -1406,6 +1427,9 @@ impl Config {
             c.general.week = if monday { Week::Monday } else { Week::Sunday };
         }
         c.repair();
+        if c.status.devices {
+            c.bar.place_batteries();
+        }
         c
     }
     /// Without ours, those of Windows are all there is.
@@ -1877,9 +1901,23 @@ mod tests {
         assert_eq!(Config::parse("[weather.town]\nname = \"Rome\"\nregion = \"\"\nlat = \"x\"\nlon = 1.0\n").weather.town, None);
     }
     #[test]
+    fn the_rings_for_batteries_move_to_their_island_once() {
+        let old = "[status]\ndevices = true\n[bar]\norder = [\"apps\"]\nright = [\"pill\", \"status\", \"show-desktop\"]\n";
+        let mut c = Config::parse(old);
+        assert_eq!(c.bar.right, [Island::Pill, Island::Batteries, Island::Status, Island::ShowDesktop]);
+        let again = |c: &Config| Config::parse(&toml::to_string_pretty(c).unwrap());
+        assert_eq!(again(&c), c);
+        c.bar.put(Island::Batteries, None);
+        assert_eq!(again(&c).bar.zone(Island::Batteries), None, "whoever takes it off does not get it back");
+        // Who has put it somewhere keeps it there, and who has no rings gets none.
+        let own = Config::parse("[status]\ndevices = true\n[bar]\nleft = [\"batteries\"]\n");
+        assert_eq!((own.bar.zone(Island::Batteries), own.bar.islands().filter(|i| *i == Island::Batteries).count()), (Some(Zone::Left), 1));
+        assert_eq!(Config::parse("").bar.zone(Island::Batteries), None);
+    }
+    #[test]
     fn no_program_is_asked_unless_somebody_wants_it() {
         let ai = |s: &str| Config::parse(s).ai;
-        assert!(!ai("[ai]\ncodex = false\n").ask_claude && !ai("").ask_codex && !ai("").orca && ai("[ai]\nask_codex = true\n").ask_codex);
+        assert!(!ai("[ai]\ncodex = false\n").ask_claude && !ai("").ask_codex && !ai("").ask_antigravity && !ai("").orca && ai("[ai]\nask_codex = true\n").ask_codex);
     }
     #[test]
     fn limits_count_down_unless_told_otherwise() {
