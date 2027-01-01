@@ -446,9 +446,10 @@ pub fn device_glyph(k: DeviceKind) -> char {
         DeviceKind::Phone => g::PHONE,
     }
 }
-/// The battery of a device is nobody's business until it runs out.
-pub fn device_color(percent: u8, c: &Palette) -> Color {
+/// The battery of a device is nobody's business until it runs out, or is being filled.
+pub fn device_color(percent: u8, charging: bool, c: &Palette) -> Color {
     match percent {
+        _ if charging => c.good,
         0..=10 => c.bad,
         11..=Status::LOW => c.warn,
         _ => c.dim,
@@ -460,7 +461,8 @@ fn batteries(st: &State) -> Vec<(&Bluetooth, u8)> {
     rings(st.net.devices.iter().chain(&st.net.others), 6)
 }
 fn levels(all: &[(&Bluetooth, u8)]) -> Vec<String> {
-    all.iter().map(|(d, v)| format!("{} {}", d.name, smooth_core::i18n::percent(*v))).collect()
+    let charging = |d: &Bluetooth| if d.charging { format!(" ({})", tr("Charging")) } else { String::new() };
+    all.iter().map(|(d, v)| format!("{} {}{}", d.name, smooth_core::i18n::percent(*v), charging(d))).collect()
 }
 
 /// The symbols that open the quick settings, from left to right.
@@ -647,13 +649,17 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.gap(7.0);
             for (n, (d, v)) in all.iter().enumerate() {
                 f.gap(if n > 0 { 11.0 } else { 0.0 });
-                let col = device_color(*v, &c);
+                let col = device_color(*v, d.charging, &c);
                 f.add(28.0, |ui, r| {
                     ui.p.ring(r.cx(), r.cy(), 13.0, 2.6, *v as f32 / 100.0, if col == c.dim { c.accent } else { col }, c.track);
                     ui.p.icon(device_glyph(d.kind), r, 14.0, if col == c.dim { c.text } else { col });
                 });
                 f.step(6.0);
                 f.sized(&smooth_core::i18n::percent(*v), "", 13.0, 600, if col == c.dim { c.text } else { col });
+                if d.charging {
+                    f.step(3.0);
+                    f.icon(g::BOLT, 12.0, col);
+                }
             }
             return f.gap(if f.down { 9.0 } else { 13.0 });
         }
@@ -696,9 +702,9 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     for (n, (d, v)) in rings.iter().enumerate() {
                         f.gap(if n > 0 { 7.0 } else { 0.0 });
                         f.add(20.0, |ui, r| {
-                            let col = device_color(*v, &c);
+                            let col = device_color(*v, d.charging, &c);
                             ui.p.ring(r.cx(), r.cy(), 9.0, 2.0, *v as f32 / 100.0, col, c.track);
-                            ui.p.icon(device_glyph(d.kind), r, 9.0, col);
+                            ui.p.icon(if d.charging { g::BOLT } else { device_glyph(d.kind) }, r, 9.0, col);
                         });
                     }
                 });
@@ -1925,6 +1931,9 @@ mod tests {
         assert_eq!(long(&st, Island::Status), clock, "they are not there twice");
         assert_eq!(detail(&st, Island::Batteries, 1), "Pad 100%, Mouse 45%");
         let two = long(&st, Island::Batteries);
+        st.net.others[0].charging = true;
+        assert!(long(&st, Island::Batteries) > two, "a bolt beside the number");
+        assert_eq!(detail(&st, Island::Batteries, 1), "Pad 100%, Mouse 45% (Charging)");
         st.net.others.clear();
         assert!(two > long(&st, Island::Batteries) && long(&st, Island::Batteries) > 0.0);
         st.net.devices.clear();

@@ -17,6 +17,8 @@ pub struct Bluetooth {
     pub name: String,
     pub connected: bool,
     pub battery: Option<u8>,
+    /// Windows does not know this, only the drivers of BatteryHub for some.
+    pub charging: bool,
     pub kind: DeviceKind,
     /// Its number in Windows; 0 if it has none.
     pub container: u128,

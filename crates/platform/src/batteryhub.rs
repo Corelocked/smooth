@@ -20,8 +20,9 @@ const DURING_AUDIO: &str = "during-audio";
 
 const EVERY: Duration = Duration::from_secs(60);
 /// To ask a device counts as using the computer, and the screen would never go dark. So nobody is asked while nobody is there.
-const AWAY: Duration = Duration::from_secs(30);
-const LOOK_FOR_SOMEBODY: Duration = Duration::from_secs(10);
+/// Shorter than the time between two looks, or each look would be the reason for the next.
+const AWAY: Duration = Duration::from_secs(15);
+const LOOK_FOR_SOMEBODY: Duration = Duration::from_secs(5);
 
 /// BatteryHub writes after every look at the devices, which are an hour apart at most. An older file was left behind by a crash.
 const OLD: Duration = Duration::from_secs(65 * 60);
