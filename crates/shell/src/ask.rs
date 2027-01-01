@@ -1,4 +1,4 @@
-//! Asks Claude Code and Codex how much of their limits is used. What they write down by themselves only changes while they are used in a
+//! Asks Claude Code, Codex and Antigravity how much of their limits is used. What they write down by themselves only changes while they are used in a
 //! terminal. They sign in by themselves; Smooth sees percentages and times.
 use smooth_core::usage::{self, Plan, Report};
 use smooth_platform::ask::{talk, Next};
@@ -18,6 +18,10 @@ const WATCH: i64 = 1800;
 pub enum Who {
     Claude,
     Codex,
+    Antigravity,
+}
+impl Who {
+    pub const ALL: [Who; 3] = [Who::Claude, Who::Codex, Who::Antigravity];
 }
 /// How the last question went.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -49,12 +53,12 @@ struct Memory {
     /// When it was last asked, however that went.
     at: Option<i64>,
     outcome: Outcome,
-    plan: Option<Plan>,
+    plans: Vec<Plan>,
 }
-static MEMORY: [Mutex<Memory>; 2] = [const { Mutex::new(Memory::NEW) }; 2];
+static MEMORY: [Mutex<Memory>; 3] = [const { Mutex::new(Memory::NEW) }; 3];
 
 impl Memory {
-    const NEW: Memory = Memory { at: None, outcome: Outcome::None, plan: None };
+    const NEW: Memory = Memory { at: None, outcome: Outcome::None, plans: vec![] };
     /// Whether to ask now. `seen`: how old the newest numbers are, whoever they come from.
     fn due(&self, now: i64, seen: Option<i64>, by: Audience) -> bool {
         let within = |time: i64| [self.at, seen].into_iter().flatten().any(|t| (0..time).contains(&(now - t)));
@@ -68,7 +72,11 @@ impl Memory {
     fn heard(&mut self, answer: Result<Report, Outcome>) {
         self.outcome = match answer {
             Ok(Report::Limits(p)) => {
-                self.plan = Some(p);
+                self.plans = vec![p];
+                Outcome::Limits
+            }
+            Ok(Report::Groups(all)) => {
+                self.plans = all;
                 Outcome::Limits
             }
             Ok(Report::Nothing) => Outcome::Nothing,
@@ -79,9 +87,9 @@ impl Memory {
 }
 
 /// What is known from asking so far.
-pub fn known(who: Who) -> (Option<Plan>, Outcome) {
+pub fn known(who: Who) -> (Vec<Plan>, Outcome) {
     let m = MEMORY[who as usize].lock().unwrap();
-    (m.plan.clone(), m.outcome)
+    (m.plans.clone(), m.outcome)
 }
 /// It was switched off, or somebody else has signed in: the next question is the first again. Unless questions cost something.
 pub fn forget(who: Who) {
@@ -104,6 +112,7 @@ pub fn ask(who: Who, seen: Option<i64>, by: Audience) -> bool {
     let answer = match who {
         Who::Claude => find_claude().and_then(|exe| claude(&exe, &util::data_dir(), PATIENCE)),
         Who::Codex => find_codex().ok_or(Outcome::Missing).and_then(|exe| codex(&exe, &util::data_dir(), PATIENCE)),
+        Who::Antigravity => find_antigravity().ok_or(Outcome::Missing).and_then(|exe| antigravity(&exe, &util::data_dir(), PATIENCE)),
     };
     MEMORY[who as usize].lock().unwrap().heard(answer);
     true
@@ -146,6 +155,21 @@ fn codex(exe: &Path, dir: &Path, time: Duration) -> Result<Report, Outcome> {
         }
     });
     done.ok().and(answer).ok_or(Outcome::Silent)
+}
+
+/// Google lets others run its program as it is, but not use the sign-in it keeps. So this is the command it has for scripts, and nothing else
+/// of it is ever touched: <https://antigravity.google/docs/faq/>.
+fn antigravity(exe: &Path, dir: &Path, time: Duration) -> Result<Report, Outcome> {
+    let mut all = String::new();
+    let done = talk(exe, &["usage", "--json"], dir, time, None, |line| {
+        all += line;
+        all.push('\n');
+        Next::Listen
+    });
+    match (usage::antigravity_report(&all, util::now()), done) {
+        (Report::Nothing, Err(_) | Ok(false)) => Err(Outcome::Silent),
+        (r, _) => Ok(r),
+    }
 }
 
 /// The newest Claude Code on this computer.
@@ -207,6 +231,11 @@ fn claude_places() -> Vec<PathBuf> {
     all.retain(|p| p.is_file());
     all
 }
+/// Where its installer puts it, which is not on the path of programs that were running at that time.
+fn find_antigravity() -> Option<PathBuf> {
+    let usual = var("LOCALAPPDATA").map(|l| l.join(r"agy\bin"));
+    usual.into_iter().chain(commands()).map(|d| d.join("agy.exe")).find(|p| p.is_file())
+}
 /// The Codex that was installed last. Its file does not say which version it is.
 fn find_codex() -> Option<PathBuf> {
     let mut all: Vec<PathBuf> = commands().iter().map(|d| d.join("codex.exe")).filter(|p| p.is_file()).collect();
@@ -236,7 +265,7 @@ mod tests {
 
     #[test]
     fn asks_only_when_it_is_worth_it() {
-        let due = |at, outcome, seen, by| Memory { at, outcome, plan: None }.due(5000, seen, by);
+        let due = |at, outcome, seen, by| Memory { at, outcome, plans: vec![] }.due(5000, seen, by);
         assert!(due(None, Outcome::None, None, Audience::Bar) && due(None, Outcome::None, Some(4000), Audience::Panel));
         assert!(!due(None, Outcome::None, None, Audience::Nobody), "nobody sees it");
         assert!(!due(None, Outcome::None, Some(4500), Audience::Panel), "somebody else has just told");
@@ -311,6 +340,34 @@ Start-Sleep 300"#;
         let (exe, dir) = fake("codex-hangs", "ping -n 300 127.0.0.1 >nul");
         assert_eq!(codex(&exe, &dir, Duration::from_secs(2)), Err(Outcome::Silent));
         let _ = std::fs::remove_dir_all(dir);
+    }
+    #[test]
+    fn asks_antigravity() {
+        let says = r#"{"num_turns":0,"command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"window":"5h","remaining_fraction":0.75}]}]}}}"#;
+        let (exe, dir) = fake("agy", &format!("echo %*>\"%~dp0asked.txt\"\r\necho {says}"));
+        let mut m = Memory::NEW;
+        m.heard(antigravity(&exe, &dir, LONG));
+        assert_eq!(std::fs::read_to_string(dir.join("asked.txt")).unwrap().trim(), "usage --json");
+        assert_eq!((m.outcome, m.plans.len(), m.plans[0].windows[0].used), (Outcome::Limits, 1, 25.0));
+        let _ = std::fs::remove_dir_all(dir);
+        // What was known stays when it does not answer.
+        let (exe, dir) = fake("agy-hangs", "ping -n 300 127.0.0.1 >nul");
+        m.heard(antigravity(&exe, &dir, Duration::from_secs(2)));
+        assert_eq!((m.outcome, m.plans.len()), (Outcome::Silent, 1));
+        let _ = std::fs::remove_dir_all(dir);
+        let (exe, dir) = fake("agy-no", "echo Please sign in");
+        assert_eq!(antigravity(&exe, &dir, LONG), Ok(Report::Nothing));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    /// With the real one, which has to be installed and signed in: `cargo test -p smooth-shell real_antigravity -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn asks_the_real_antigravity() {
+        let exe = find_antigravity().expect("not installed");
+        let Ok(Report::Groups(p)) = antigravity(&exe, &std::env::temp_dir(), PATIENCE) else { panic!("no limits") };
+        for p in p {
+            println!("{}: {:?}", p.name, p.windows.iter().map(|w| (w.length / 3600, w.used)).collect::<Vec<_>>());
+        }
     }
     #[test]
     fn finds_codex_some_folders_down() {
