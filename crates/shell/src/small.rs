@@ -605,7 +605,7 @@ pub fn serve(args: &[String]) -> Result<()> {
         let (hi, class) = (GetModuleHandleW(None)?, w!("SmoothVideo"));
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(procedure), hInstance: hi.into(), lpszClassName: class, hCursor: LoadCursorW(None, IDC_ARROW)?, ..Default::default() });
         let style = WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
-        let me = CreateWindowExW(style, class, w!("Smooth video"), WS_POPUP, told.at.0, told.at.1, 1, 1, None, None, Some(hi.into()), None)?;
+        let me = CreateWindowExW(style, class, w!("Uni Launcher video"), WS_POPUP, told.at.0, told.at.1, 1, 1, None, None, Some(hi.into()), None)?;
         util::see_behind(id(me));
         let on = BOOL(1);
         for what in [DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_EXCLUDED_FROM_PEEK] {

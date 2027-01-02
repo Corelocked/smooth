@@ -108,7 +108,7 @@ fn description(exe: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>Clears the file cache when Smooth finds that memory runs short. Smooth starts it; it does nothing by itself.</Description></RegistrationInfo>
+  <RegistrationInfo><Description>Clears the file cache when Uni Launcher finds that memory runs short. Uni Launcher starts it; it does nothing by itself.</Description></RegistrationInfo>
   <Triggers />
   <Principals><Principal id="Author"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
   <Settings>

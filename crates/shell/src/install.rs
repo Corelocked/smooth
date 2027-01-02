@@ -4,14 +4,14 @@ use crate::win::{call, Call};
 use smooth_core::i18n::{pair, tr};
 use smooth_core::release::Version;
 use smooth_core::store::write_atomic;
-use smooth_core::APP;
+use smooth_core::{APP, TASKBAR, TITLE};
 use smooth_platform::{apps, taskbar, util, winrust};
 use std::io::{Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
-use windows::core::{w, Error, HSTRING};
+use windows::core::{Error, HSTRING};
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
@@ -73,7 +73,16 @@ fn home() -> PathBuf {
     folder("LOCALAPPDATA", r"Programs\Smooth")
 }
 fn shortcut() -> PathBuf {
+    folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Uni Launcher taskbar.lnk")
+}
+/// From before it had its name.
+fn old_shortcut() -> PathBuf {
     folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Smooth.lnk")
+}
+/// Whether the launcher this belongs to is on this PC.
+pub fn launcher() -> bool {
+    const ENTRY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Uni Launcher";
+    util::reg_text(HKEY_CURRENT_USER, ENTRY, "UninstallString").is_some_and(|e| starts(&e))
 }
 
 /// Ask the running copy to leave, and wait until its file is free.
@@ -115,9 +124,10 @@ pub fn install() -> Done {
     }
     let path = to.to_string_lossy();
     apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;
+    let _ = std::fs::remove_file(old_shortcut());
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
     for (k, v) in [
-        ("DisplayName", APP),
+        ("DisplayName", TASKBAR),
         ("DisplayVersion", &Version::own().to_string()),
         ("Publisher", env!("CARGO_PKG_AUTHORS")),
         ("DisplayIcon", &path),
@@ -148,10 +158,10 @@ pub fn offer_winrust() {
     if (there.settings && there.search) || cfg!(target_arch = "aarch64") || std::env::var_os("SMOOTH_TEST").is_some() {
         return;
     }
-    let say = |text: &str, kind| unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(APP), kind | MB_SETFOREGROUND | MB_TOPMOST) };
-    let question = "Smooth is installed.\n\n\
+    let say = |text: &str, kind| unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(TITLE), kind | MB_SETFOREGROUND | MB_TOPMOST) };
+    let question = "The Uni Launcher taskbar is installed.\n\n\
         Install the WinRust apps too? They are file search, Task Manager, Settings, Shortcuts, disk analysis, a photo viewer and a file manager. \
-        Smooth works together with the first three.\n\n\
+        The taskbar works together with the first three.\n\n\
         WinRust's search replaces Windows Search, so searching in Explorer, Outlook and the Start menu of Windows stops working. Its Task Manager \
         opens instead of the one of Windows. Removing them in WinRust brings both back.\n\n\
         About 60 MB are downloaded from WinRust's own page on GitHub, and Windows asks for permission. That can take a few minutes.";
@@ -163,7 +173,7 @@ pub fn offer_winrust() {
     let _ = std::fs::remove_dir_all(&dir);
     match done {
         Ok(()) => say("WinRust is installed.", MB_OK | MB_ICONINFORMATION),
-        Err(e) => say(&format!("Smooth is installed, but WinRust is not.\n\n{e}\n\nYou can install it yourself: {}", smooth_core::winrust::PAGE), MB_OK | MB_ICONWARNING),
+        Err(e) => say(&format!("The Uni Launcher taskbar is installed, but WinRust is not.\n\n{e}\n\nYou can install it yourself: {}", smooth_core::winrust::PAGE), MB_OK | MB_ICONWARNING),
     };
 }
 
@@ -180,7 +190,7 @@ pub fn refresh() {
 
 /// Undo all of it. Settings and lists are deleted only when the user says so.
 pub fn uninstall() -> Done {
-    let ask = |text: &str, kind| unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(APP), kind | MB_SETFOREGROUND) };
+    let ask = |text: &str, kind| unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(TITLE), kind | MB_SETFOREGROUND) };
     if ask(tr("Remove Smooth from this computer?"), MB_YESNO | MB_ICONQUESTION) != IDYES {
         return Ok(());
     }
@@ -202,7 +212,9 @@ pub fn uninstall() -> Done {
     // Its programs would keep our look for ever.
     let _ = smooth_platform::winrust::dress(None);
     set_autostart(false)?;
-    let _ = std::fs::remove_file(shortcut());
+    for link in [shortcut(), old_shortcut()] {
+        let _ = std::fs::remove_file(link);
+    }
     crate::update::clean_beside(&to);
     util::reg_delete_tree(HKEY_CURRENT_USER, REMOVE);
     // A folder chosen by a variable may hold more than our files.
@@ -230,7 +242,7 @@ pub fn failed(e: &Error) {
         return eprintln!("{e}");
     }
     unsafe {
-        MessageBoxW(None, &HSTRING::from(e.message()), w!("Smooth"), MB_OK | MB_ICONERROR);
+        MessageBoxW(None, &HSTRING::from(e.message()), &HSTRING::from(TITLE), MB_OK | MB_ICONERROR);
     }
 }
 

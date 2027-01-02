@@ -900,6 +900,8 @@ pub struct State {
     pub told_on: Option<isize>,
     pub claude_ready: bool,
     pub autostart: bool,
+    /// Uni Launcher is on this PC as well.
+    pub launcher: bool,
     /// This is the copy that `--install` made.
     pub installed: bool,
     /// What of WinRust was there at the start.
@@ -1089,6 +1091,7 @@ impl State {
             size: None,
             told_on: None,
             claude_ready: false,
+            launcher: true,
             autostart: false,
             installed: false,
             winrust: Default::default(),

@@ -35,7 +35,7 @@ pub fn set_up() -> Result<(), String> {
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let at = util::data_dir().join("browser-host.json");
-    let host = json!({ "name": HOST, "description": "Smooth downloads", "path": exe, "type": "stdio", "allowed_origins": [format!("chrome-extension://{EXTENSION}/")] });
+    let host = json!({ "name": HOST, "description": "Uni Launcher downloads", "path": exe, "type": "stdio", "allowed_origins": [format!("chrome-extension://{EXTENSION}/")] });
     std::fs::write(&at, serde_json::to_vec_pretty(&host).unwrap_or_default()).map_err(|e| e.to_string())?;
     for b in BROWSERS {
         util::reg_set_text(HKEY_CURRENT_USER, &format!(r"{}\NativeMessagingHosts\{HOST}", b.1), "", &at.to_string_lossy()).map_err(|e| e.message())?;
@@ -112,7 +112,7 @@ fn offer(soft: &str) -> Result<(), String> {
         set(&format!(r"Classes\{FILE}"), "", TORRENT)?;
     }
     set(&format!(r"Classes\{FILE}\OpenWithProgids"), TORRENT, "")?;
-    set(r"Smooth\Capabilities", "ApplicationName", smooth_core::APP)?;
+    set(r"Smooth\Capabilities", "ApplicationName", smooth_core::TITLE)?;
     set(r"Smooth\Capabilities", "ApplicationDescription", "Downloads and torrents")?;
     set(r"Smooth\Capabilities\FileAssociations", FILE, TORRENT)?;
     set(r"Smooth\Capabilities\UrlAssociations", LINK, MAGNET)?;

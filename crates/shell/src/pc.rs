@@ -489,7 +489,7 @@ impl App {
                     if done {
                         send(News::Borderless(h, on));
                     } else {
-                        send(News::Wrong("The window kept its frame. If it runs as an administrator, Smooth cannot change it".into()));
+                        send(News::Wrong("The window kept its frame. If it runs as an administrator, Uni Launcher cannot change it".into()));
                     }
                 });
             }

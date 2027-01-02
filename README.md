@@ -1,10 +1,13 @@
 <p align="center"><img src="docs/images/banner.webp" width="100%" alt="The bar over three wallpapers: its glass takes their colours while the pill shows music, a message and the volume"></p>
-<h1 align="center">Smooth</h1>
+<h1 align="center">The Uni Launcher taskbar</h1>
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
 <p align="center"><a href="https://github.com/Corelocked/smooth/releases/latest">Download</a> · <a href="https://github.com/fursonek/smooth">The original Smooth</a> · <a href="CHANGELOG.md">What is new</a></p>
 
 > **This is an unofficial version of [Smooth](https://github.com/fursonek/smooth)**, with the additions below. It is not made or supported by the
 > authors of Smooth, BatteryHub or WinRust, so please report problems [here](https://github.com/Corelocked/smooth) and not to them.
+
+It is the taskbar of [Uni Launcher](https://github.com/Corelocked/UNI-LAUNCHER), whose setup file brings it along, so on your screen it has that name and
+logo. It also works without the launcher. This page calls it Smooth, like its files and folders.
 
 ## What this version adds
 

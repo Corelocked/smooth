@@ -82,7 +82,7 @@ pub fn draw(ui: &mut Ui, p: Page) {
     top.cut_left(8.0);
     mark(ui, top.cut_left(22.0).center(20.0, 20.0));
     top.cut_left(10.0);
-    ui.text(smooth_core::APP, top, 15.0, 600, c.text);
+    ui.text(smooth_core::TITLE, top, 15.0, 600, c.text);
     nav.cut_top(4.0);
     ui.field(nav.cut_top(34.0), Field::Find, tr("Find a setting"), Some(g::SEARCH), 13.0);
     nav.cut_top(8.0);
@@ -101,13 +101,13 @@ pub fn draw(ui: &mut Ui, p: Page) {
     for (i, x) in pages.iter().copied().enumerate() {
         if names > 0.0 && (i == 0 || x.windows() != pages[i - 1].windows()) {
             let r = nav.cut_top(NAME).inset(11.0, 0.0);
-            ui.text(if x.windows() { "Windows" } else { smooth_core::APP }, r, 11.5, 600, c.faint);
+            ui.text(if x.windows() { "Windows" } else { smooth_core::TITLE }, r, 11.5, 600, c.faint);
         }
         let r = nav.cut_top(step).inset(0.0, 1.0);
         let on = x == p && !finding;
         let (gl, name) = match other {
             Some(o) if o == x && x.windows() => (g::LEFT, "Windows"),
-            Some(o) if o == x => (g::RIGHT, smooth_core::APP),
+            Some(o) if o == x => (g::RIGHT, smooth_core::TITLE),
             _ => page(x),
         };
         if on {
@@ -613,6 +613,16 @@ fn page_rows(l: &mut List, p: Page) {
 fn general(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg;
+    if !st.launcher {
+        l.section("Get Uni Launcher");
+        l.note("This taskbar is a part of Uni Launcher. The launcher itself is not on this PC yet: it shows your games from Steam, Epic Games, GOG and others in one place, and keeps the taskbar with it. It is free.");
+        l.button(
+            "Install Uni Launcher",
+            "Opens its download page. Your taskbar and its settings stay as they are",
+            "Download",
+            Act::Url("https://github.com/Corelocked/UNI-LAUNCHER/releases/latest".into()),
+        );
+    }
     l.section(tr("Basics"));
     let all = smooth_core::i18n::locales();
     let label = smooth_core::i18n::find(&cfg.general.language).map_or(tr("Auto"), |l| l.name());
@@ -658,11 +668,11 @@ fn winrust(l: &mut List) {
     use smooth_core::winrust::options::{Change, Style, COLOURS, STYLES};
     let st = l.ui.st;
     let o = &st.winrust_options;
-    l.section("Together with Smooth");
-    l.toggle("Use WinRust in Smooth", "Its file search, and its settings in place of those of Windows", st.cfg.tools.winrust, |c| c.tools.winrust ^= true);
+    l.section("Together with Uni Launcher");
+    l.toggle("Use WinRust in Uni Launcher", "Its file search, and its settings in place of those of Windows", st.cfg.tools.winrust, |c| c.tools.winrust ^= true);
     let few = |names: &[&str], now: u16, to: fn(u16) -> Change| names.iter().enumerate().map(|(n, name)| (name.to_string(), n as u16 == now, Act::WinRust(to(n as u16)))).collect::<Vec<_>>();
     let steps = |all: &[(&str, u16)], now: u16, to: fn(u16) -> Change| all.iter().map(|(name, v)| (name.to_string(), *v == now, Act::WinRust(to(*v)))).collect::<Vec<_>>();
-    l.toggle("Look like Smooth", "WinRust's programs get Smooth's colours, font and corners. Off brings their own look back", st.cfg.tools.winrust_look, |c| c.tools.winrust_look ^= true);
+    l.toggle("Look like Uni Launcher", "WinRust's programs get Uni Launcher's colours, font and corners. Off brings their own look back", st.cfg.tools.winrust_look, |c| c.tools.winrust_look ^= true);
     let own = !st.cfg.tools.winrust_look;
     if own && (o.style.is_some() || o.corners.is_some()) || o.icons.is_some() {
         l.section("How WinRust looks");
@@ -1252,7 +1262,7 @@ fn search(l: &mut List) {
     let look = |to: StartButton| Act::Set(Rc::new(move |c: &mut Config| c.bar.start_button = to));
     let now = cfg.bar.start_button;
     let mut buttons = vec![
-        (smooth_core::APP.to_string(), now == StartButton::Smooth, look(StartButton::Smooth)),
+        (smooth_core::TITLE.to_string(), now == StartButton::Smooth, look(StartButton::Smooth)),
         (tr("Squares").into(), now == StartButton::Squares, look(StartButton::Squares)),
         // Choosing it again is the way to another one.
         (tr("Picture…").into(), now == StartButton::Picture, Act::ChooseIcon(super::bar::START.into())),
@@ -1563,7 +1573,7 @@ fn privacy(l: &mut List) {
 fn about(l: &mut List) {
     let st = l.ui.st;
     let cfg = &st.cfg;
-    l.section(smooth_core::APP);
+    l.section(smooth_core::TITLE);
     let title = format!("{} {}", tr("Version"), Version::own());
     let u = &st.update;
     let last = || u.looked.map_or(String::new(), |t| tr("looked at {}").replace("{}", &st.clock(minutes(t))));
@@ -1576,7 +1586,7 @@ fn about(l: &mut List) {
         (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::LookForUpdate),
     }
     l.toggle(tr("Look for new versions"), tr("Asks GitHub a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);
-    l.note("With the device drivers of BatteryHub by krisgfx9.");
+    l.note("Based on Smooth by fursonek and its contributors, with the device drivers of BatteryHub by krisgfx9.");
     l.note(tr("Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft."));
     l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
 }

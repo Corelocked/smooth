@@ -69,7 +69,7 @@ function hello() {
 }
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: "smooth", title: "Download with Smooth", contexts: ["link", "image", "video", "audio"] });
+    chrome.contextMenus.create({ id: "smooth", title: "Download with Uni Launcher", contexts: ["link", "image", "video", "audio"] });
   });
   hello();
 });

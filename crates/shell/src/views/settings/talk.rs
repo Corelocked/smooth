@@ -16,14 +16,14 @@ pub fn page(l: &mut List) {
     l.toggle("Pictures of people", "They come from Discord. Off: their first letters", cfg.faces, |c| c.discord.faces ^= true);
     l.toggle("Small picture of streams and cameras", "While Discord is behind other windows or minimised", cfg.picture, |c| c.discord.picture ^= true);
     if cfg.picture {
-        l.note("It has the place and the size that videos have under “Islands”. Discord has to stay open: when you minimise it, Smooth keeps it just outside of the screen so that the picture goes on. Closed to the tray, it shows nothing.");
+        l.note("It has the place and the size that videos have under “Islands”. Discord has to stay open: when you minimise it, Uni Launcher keeps it just outside of the screen so that the picture goes on. Closed to the tray, it shows nothing.");
     }
     l.toggle("Show the small picture in your stream", "Off: while you share your screen, only you can see it", cfg.in_stream, |c| c.discord.in_stream ^= true);
     l.section("Connection");
     if cfg.app.is_empty() {
         l.field("Application ID", "Discord gives you one for free. Paste it and press Enter", Field::Discord, "1234567890…");
         l.button("The page where you make one", "", tr("Open"), Act::Url("https://discord.com/developers/applications".into()));
-        return l.note("On that page: choose “New Application” and name it Smooth. Under “OAuth2” switch on “Public Client”, add http://127.0.0.1 as a redirect and save. Then copy the “Client ID”. Smooth never needs the client secret, so give that to nobody.");
+        return l.note("On that page: choose “New Application” and name it Uni Launcher. Under “OAuth2” switch on “Public Client”, add http://127.0.0.1 as a redirect and save. Then copy the “Client ID”. Uni Launcher never needs the client secret, so give that to nobody.");
     }
     let s = &st.talks.stand;
     let (title, sub) = stands(s);
@@ -33,7 +33,7 @@ pub fn page(l: &mut List) {
         _ => None,
     };
     if *s == Stand::In && !st.talks.can.0 {
-        l.button("Buttons to mute, deafen and leave", "Discord has to ask you once more, as Smooth may only look so far", "Allow", Act::Talk(Do::Anew));
+        l.button("Buttons to mute, deafen and leave", "Discord has to ask you once more, as Uni Launcher may only look so far", "Allow", Act::Talk(Do::Anew));
     }
     let mut b: Vec<(&str, Kind, Act)> = vec![("Disconnect", Kind::Normal, Act::Talk(Do::Forget))];
     b.extend(connect.map(|c| (c, Kind::Primary, Act::Talk(Do::Connect))));

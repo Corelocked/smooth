@@ -13,9 +13,12 @@ pub fn page(l: &mut List) {
         Some(_) => l.thing(Thing { lit: true, ..Thing::new(g::CHECK, "Your browser is connected", "Its downloads come here") }, &[]),
         None => {
             let b: Vec<(&str, Kind, Act)> = loads.browsers.iter().take(2).map(|n| (*n, Kind::Normal, Act::Load(Do::Browser(n)))).collect();
-            l.thing(Thing::new(g::GLOBE, "Add Smooth to your browser", if b.is_empty() { "Works with Brave, Chrome, Edge and Vivaldi" } else { "Needed once. Opens its page for extensions" }), &b);
+            l.thing(
+                Thing::new(g::GLOBE, "Add Uni Launcher to your browser", if b.is_empty() { "Works with Brave, Chrome, Edge and Vivaldi" } else { "Needed once. Opens its page for extensions" }),
+                &b,
+            );
             l.button("The folder it asks for", &crate::browser::folder().to_string_lossy(), tr("Copy"), Act::Copy(crate::browser::folder().to_string_lossy().into_owned()));
-            l.note("On that page: switch on “Developer mode”, choose “Load unpacked”, paste the folder there and confirm. The browser will say that it can read all websites: it needs that to send along your sign-in for the website a file comes from. It gives this only to Smooth on this computer, and only for downloads.");
+            l.note("On that page: switch on “Developer mode”, choose “Load unpacked”, paste the folder there and confirm. The browser will say that it can read all websites: it needs that to send along your sign-in for the website a file comes from. It gives this only to Uni Launcher on this computer, and only for downloads.");
         }
     }
     l.section("How they are fetched");
@@ -29,7 +32,7 @@ pub fn page(l: &mut List) {
     l.choose("Files at the same time", "The others wait for their turn", &n(&[1, 3, 5, 10], cfg.at_once, |c, n| c.downloads.at_once = n));
     l.toggle("Show in Start", "What is under way, and what came today", cfg.in_start, |c| c.downloads.in_start ^= true);
     l.section("Torrents");
-    l.button("Open torrents and magnet links here", "If another program has them, choose Smooth on the page of Windows that opens", tr("Open"), Act::Load(Do::Torrents));
+    l.button("Open torrents and magnet links here", "If another program has them, choose Uni Launcher on the page of Windows that opens", tr("Open"), Act::Load(Do::Torrents));
     l.toggle("Give to others while it downloads", "Off: nothing is uploaded, and some torrents come slower", cfg.share, |c| c.downloads.share ^= true);
     l.note("Each piece is checked, and nothing is started by itself. Others who have the same torrent can see the address of your connection, unless a VPN hides it. Whether a file is harmless nobody can promise: Windows scans it, and only take what you trust.");
 }

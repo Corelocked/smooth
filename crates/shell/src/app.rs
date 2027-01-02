@@ -537,6 +537,7 @@ impl App {
         st.contrast = util::contrast();
         st.battery = power::battery();
         st.claude_ready = crate::install::claude_ready();
+        st.launcher = crate::install::launcher();
         st.autostart = crate::install::autostart();
         st.installed = crate::install::installed();
         st.winrust = smooth_platform::winrust::parts();
@@ -3151,6 +3152,7 @@ impl App {
                 }
                 self.st.autostart = crate::install::autostart();
                 self.st.claude_ready = crate::install::claude_ready();
+                self.st.launcher = crate::install::launcher();
                 self.st.winrust = smooth_platform::winrust::parts();
                 if self.st.winrust != Default::default() {
                     jobs::winrust(&self.link, None);
@@ -3490,7 +3492,7 @@ impl App {
     pub fn say(&mut self, title: &str, body: &str) {
         let n = notify::Note {
             id: 0,
-            app: smooth_core::APP.into(),
+            app: smooth_core::TITLE.into(),
             aumid: String::new(),
             title: title.into(),
             body: body.into(),
