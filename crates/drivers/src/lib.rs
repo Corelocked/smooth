@@ -8,6 +8,12 @@ extern "C" {
     fn drivers_stop();
 }
 
+/// Whether one of the drivers has this maker and this device in it. Some know all devices of a maker, and do not say so here.
+pub fn knows(vendor: u16, product: u16) -> bool {
+    const NUMBERS: &[&[u16]] = include!(concat!(env!("OUT_DIR"), "/numbers.rs"));
+    NUMBERS.iter().any(|n| n.binary_search(&vendor).is_ok() && n.binary_search(&product).is_ok())
+}
+
 /// The one who asks the devices. There must not be two of them, and it stays on its thread.
 pub struct Drivers(std::marker::PhantomData<*const ()>);
 impl Drivers {
@@ -39,6 +45,12 @@ impl Drop for Drivers {
 mod tests {
     extern "C" {
         fn drivers_g435(mv: i32, charging: *mut bool) -> i32;
+    }
+    #[test]
+    fn knows_its_own_devices() {
+        // A Barracuda Pro of Razer, and two that only Battery Hub has.
+        assert!(super::knows(0x1532, 0x053a));
+        assert!(!super::knows(0x03f0, 0x01c6) && !super::knows(0x0414, 0x7a67));
     }
     /// For each voltage the level, and whether it is taken for charging. The first one is the first since the start.
     fn g435(all: &[i32]) -> Vec<(i32, bool)> {

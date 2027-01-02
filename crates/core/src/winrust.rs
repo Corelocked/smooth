@@ -1,5 +1,6 @@
 //! What WinRust understands: the pages of its settings, and the questions to its file search. It is a collection of programs
 //! that stand in for parts of Windows, and each of them can be there without the others.
+pub mod options;
 
 /// What its settings get to hear for a page of the ones of Windows. `None`: it has no such page, and would show its first one
 /// instead, so Windows has to show its own.

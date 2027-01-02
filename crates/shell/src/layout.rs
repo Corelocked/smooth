@@ -27,7 +27,7 @@ pub fn more_apps(st: &State, sh: &Shared, mut ctx: Ctx) -> bool {
 }
 /// Those that are only there while they have something to show.
 pub fn may_be_empty(i: Island) -> bool {
-    matches!(i, Island::Tray | Island::Batteries)
+    matches!(i, Island::Tray | Island::Batteries | Island::Downloads | Island::Call | Island::Spotify)
 }
 /// How far the islands move towards the edge to lie in the middle of the strip, when that is one piece of glass.
 pub fn sink(st: &State) -> f32 {
@@ -168,7 +168,7 @@ pub fn anchored(what: &What, from: Rect, places: &[(Island, Rect)]) -> Rect {
 pub fn no_room(st: &State, sh: &Shared, mut ctx: Ctx) -> Vec<Island> {
     let there = islands(st, sh, &mut ctx, None);
     let empty = |i: Island| may_be_empty(i) && st.cfg.bar.edge.turn(bar::size(st, sh, ctx, i)).0 == 0.0;
-    let on = st.islands_on(ctx.monitor).filter(|i| *i != Island::Batteries || !empty(*i));
+    let on = st.islands_on(ctx.monitor).filter(|i| !matches!(i, Island::Batteries | Island::Downloads | Island::Call | Island::Spotify) || !empty(*i));
     smooth_core::layout::missing_islands(on, |i| there.iter().any(|t| t.0 == i), empty(Island::Tray), st.pill_away(ctx.monitor))
 }
 /// Where along the bar a pill of that length goes when it comes out without the others: into the middle, or to its end.

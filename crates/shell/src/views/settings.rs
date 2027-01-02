@@ -1,4 +1,13 @@
 //! Settings. Each page is a list of rows; every change applies at once.
+mod care;
+mod loads;
+mod space;
+mod talk;
+mod tune;
+mod windows;
+
+pub use windows::{idle_name, scale_name, size_name};
+
 use super::bar::{limit, utc};
 use super::welcome::mark;
 use crate::ask::{Outcome, Who};
@@ -16,13 +25,29 @@ use smooth_core::{rect, Rect};
 use std::rc::Rc;
 
 pub const W: f32 = 880.0;
-pub const H: f32 = 620.0;
+pub const H: f32 = 840.0;
 const NAV: f32 = 216.0;
+/// The height of a heading among the pages.
+const NAME: f32 = 24.0;
+/// A row among the pages that is lower than this is hard to read and to hit.
+const LOW: f32 = 20.0;
 const ROW_PAD: f32 = 16.0;
 const ROW_RADIUS: f32 = 14.0;
 
 fn page(p: Page) -> (char, &'static str) {
     match p {
+        Page::Display => (g::SCREEN, "Display"),
+        Page::Sound => (g::SPEAKER, tr("Sound")),
+        Page::Network => (g::WIFI[4], tr("Network")),
+        Page::Bluetooth => (g::BLUETOOTH, "Bluetooth"),
+        Page::Power => (g::BATTERY[10], "Power and speed"),
+        Page::Storage => (g::DISK, "Storage"),
+        Page::Update => (g::RESTART, "Updates"),
+        Page::Security => (g::SHIELD, "Security"),
+        Page::Programs => (g::APPS, "Installed apps"),
+        Page::Wallpaper => (g::PICTURE, tr("Wallpaper")),
+        Page::Games => (g::GAMEPAD, "Games"),
+        Page::More => (g::MORE, "More of Windows"),
         Page::General => (g::SETTINGS, tr("General")),
         Page::Look => (g::BRUSH, tr("Appearance")),
         Page::Bar => (g::BAR, tr("Bar")),
@@ -31,13 +56,22 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Home => (g::HOME, tr("Home panel")),
         Page::Quick => (g::SLIDERS, tr("Quick settings")),
         Page::Search => (g::SEARCH, tr("Start and search")),
+        Page::Downloads => (g::DOWNLOAD, tr("Downloads")),
+        Page::Discord => (g::HEADPHONES, "Discord"),
+        Page::Spotify => (g::MUSIC, "Spotify"),
         Page::Alerts => (g::BELL, tr("Notifications")),
         Page::Keys => (g::KEYBOARD, tr("Shortcuts")),
         Page::Ai => (g::BOLT, tr("AI limits")),
         Page::Feeds => (g::GLOBE, tr("Weather and accounts")),
         Page::Privacy => (g::SHIELD, tr("Privacy")),
+        Page::WinRust => (g::WINDOW, "WinRust"),
         Page::About => (g::INFO, tr("About")),
     }
+}
+
+/// The pages there is something to say on.
+fn pages(st: &State) -> Vec<Page> {
+    Page::ALL.into_iter().filter(|p| *p != Page::WinRust || st.winrust != Default::default()).collect()
 }
 
 pub fn draw(ui: &mut Ui, p: Page) {
@@ -52,12 +86,30 @@ pub fn draw(ui: &mut Ui, p: Page) {
     nav.cut_top(4.0);
     ui.field(nav.cut_top(34.0), Field::Find, tr("Find a setting"), Some(g::SEARCH), 13.0);
     nav.cut_top(8.0);
-    let step = (nav.h / Page::ALL.len() as f32).min(38.0);
+    let mut pages = pages(ui.st);
+    // Too low for all of them: those of one kind, and a way to the others.
+    let other = pages.iter().copied().find(|x| x.windows() != p.windows()).filter(|_| nav.h / (pages.len() as f32) < LOW);
+    if let Some(o) = other {
+        pages.retain(|x| x.windows() == p.windows());
+        pages.insert(if o.windows() { 0 } else { pages.len() }, o);
+    }
+    // Two headings are among them, unless the screen is too low for that.
+    let step = |names: f32| ((nav.h - 2.0 * names) / pages.len() as f32).min(34.0);
+    let names = if other.is_some() || step(NAME) < 21.0 { 0.0 } else { NAME };
+    let step = step(names);
     let finding = finding(ui.st);
-    for x in Page::ALL {
+    for (i, x) in pages.iter().copied().enumerate() {
+        if names > 0.0 && (i == 0 || x.windows() != pages[i - 1].windows()) {
+            let r = nav.cut_top(NAME).inset(11.0, 0.0);
+            ui.text(if x.windows() { "Windows" } else { smooth_core::APP }, r, 11.5, 600, c.faint);
+        }
         let r = nav.cut_top(step).inset(0.0, 1.0);
         let on = x == p && !finding;
-        let (gl, name) = page(x);
+        let (gl, name) = match other {
+            Some(o) if o == x && x.windows() => (g::LEFT, "Windows"),
+            Some(o) if o == x => (g::RIGHT, smooth_core::APP),
+            _ => page(x),
+        };
         if on {
             ui.out.ring = Some((r, 12.0));
         }
@@ -100,7 +152,7 @@ fn fill(ui: &mut Ui, a: Rect, dry: bool, p: Page) -> f32 {
         rows(&mut l, p);
         return l.a.h;
     }
-    for p in Page::ALL {
+    for p in pages(l.ui.st) {
         l.find = Some(Find { page: Some(p), section: "" });
         rows(&mut l, p);
     }
@@ -328,6 +380,9 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Github => "GitHub",
         Island::ScreenTime => tr("Screen time"),
         Island::Batteries => tr("Batteries of devices"),
+        Island::Downloads => tr("Downloads"),
+        Island::Call => "Discord call",
+        Island::Spotify => "Spotify",
         Island::Wallpaper => tr("Wallpaper"),
         Island::ShowDesktop => tr("Show desktop"),
     }
@@ -336,6 +391,8 @@ pub fn island_name(i: Island) -> &'static str {
 /// The keys whose settings are on a page.
 fn keys_of(p: Page) -> &'static [&'static str] {
     match p {
+        // What they change belongs to Windows.
+        p if p.windows() => &[],
         Page::General => &[
             "general.language",
             "general.size",
@@ -348,7 +405,6 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "tools.task_manager",
             "tools.file_manager",
             "tools.settings",
-            "tools.winrust",
         ],
         Page::Look => &[
             "look.theme",
@@ -410,6 +466,9 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "pill.brightness",
             "pill.changes",
             "pill.music",
+            "pill.video",
+            "pill.video_at",
+            "pill.video_width",
             "pill.keys",
             "pill.progress",
             "pill.player",
@@ -467,6 +526,8 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "search.folders",
             "bar.start_button",
         ],
+        Page::Downloads => &["downloads.browser", "downloads.folder", "downloads.connections", "downloads.at_once", "downloads.in_start", "downloads.share"],
+        Page::Discord => &["discord.call", "discord.faces", "discord.picture", "discord.in_stream"],
         Page::Alerts => &[
             "alerts.do_not_disturb",
             "alerts.quiet_shared",
@@ -488,7 +549,9 @@ fn keys_of(p: Page) -> &'static [&'static str] {
         Page::Ai => &["ai.t3", "ai.claude", "ai.codex", "ai.ask_claude", "ai.ask_codex", "ai.ask_antigravity", "ai.orca", "ai.number", "ai.both", "ai.count", "ai.detail", "ai.grouped", "ai.warn"],
         Page::Feeds => &["weather.units", "weather.air"],
         Page::Privacy => &["feeds.clipboard", "feeds.skip_secrets", "feeds.forget_days", "feeds.remember"],
+        Page::WinRust => &["tools.winrust", "tools.winrust_look"],
         Page::About => &["general.updates"],
+        _ => &[],
     }
 }
 /// What starts over with a page and what that is called. With About it is everything that is on a page.
@@ -502,6 +565,9 @@ pub fn reset(p: Page) -> (&'static str, Vec<&'static str>) {
 fn rows(l: &mut List, p: Page) {
     page_rows(l, p);
     let (what, keys) = reset(p);
+    if keys.is_empty() {
+        return;
+    }
     let cfg = &l.ui.st.cfg;
     // While something is looked for this is done for every page, and then only what is found is worth the time.
     if l.find.is_some() || cfg.reset(&keys) != *cfg {
@@ -511,6 +577,18 @@ fn rows(l: &mut List, p: Page) {
 }
 fn page_rows(l: &mut List, p: Page) {
     match p {
+        Page::Display => windows::display(l),
+        Page::Sound => windows::sound(l),
+        Page::Network => windows::network(l),
+        Page::Bluetooth => windows::bluetooth(l),
+        Page::Power => windows::power(l),
+        Page::Storage => space::storage(l),
+        Page::Update => care::updates(l),
+        Page::Security => care::security(l),
+        Page::Programs => space::programs(l),
+        Page::Wallpaper => space::wallpaper(l),
+        Page::Games => space::games(l),
+        Page::More => windows::more(l),
         Page::General => general(l),
         Page::Look => look(l),
         Page::Bar => bar(l),
@@ -519,11 +597,15 @@ fn page_rows(l: &mut List, p: Page) {
         Page::Home => home(l),
         Page::Quick => quick(l),
         Page::Search => search(l),
+        Page::Downloads => loads::page(l),
+        Page::Discord => talk::page(l),
+        Page::Spotify => tune::page(l),
         Page::Alerts => alerts(l),
         Page::Keys => keys(l),
         Page::Ai => ai(l),
         Page::Feeds => feeds(l),
         Page::Privacy => privacy(l),
+        Page::WinRust => winrust(l),
         Page::About => about(l),
     }
 }
@@ -562,14 +644,88 @@ fn stand_ins(l: &mut List) {
     l.section(tr("Programs"));
     // Like other names, that of the program is the same in every language.
     let (has, on) = (l.ui.st.winrust, l.ui.st.cfg.tools.winrust);
-    if has != Default::default() {
-        l.toggle("WinRust", "Use its settings and its file search where they are installed", on, |c| c.tools.winrust ^= true);
-    }
     for (t, title) in [(Tool::TaskManager, tr("Task Manager")), (Tool::Files, tr("File manager")), (Tool::Settings, tr("Windows settings"))] {
         match l.ui.st.cfg.tools.chosen(t) {
             Some(p) => l.button(title, p, tr("Reset"), Act::Set(Rc::new(move |c| c.tools.slot(t).clear()))),
             None if t == Tool::Settings && has.settings && on => l.button(title, "WinRust", tr("Choose"), Act::ChooseTool(t)),
             None => l.button(title, tr("The one that comes with Windows"), tr("Choose"), Act::ChooseTool(t)),
+        }
+    }
+}
+
+/// The settings of WinRust that are in files it reads again, and the way to the others.
+fn winrust(l: &mut List) {
+    use smooth_core::winrust::options::{Change, Style, COLOURS, STYLES};
+    let st = l.ui.st;
+    let o = &st.winrust_options;
+    l.section("Together with Smooth");
+    l.toggle("Use WinRust in Smooth", "Its file search, and its settings in place of those of Windows", st.cfg.tools.winrust, |c| c.tools.winrust ^= true);
+    let few = |names: &[&str], now: u16, to: fn(u16) -> Change| names.iter().enumerate().map(|(n, name)| (name.to_string(), n as u16 == now, Act::WinRust(to(n as u16)))).collect::<Vec<_>>();
+    let steps = |all: &[(&str, u16)], now: u16, to: fn(u16) -> Change| all.iter().map(|(name, v)| (name.to_string(), *v == now, Act::WinRust(to(*v)))).collect::<Vec<_>>();
+    l.toggle("Look like Smooth", "WinRust's programs get Smooth's colours, font and corners. Off brings their own look back", st.cfg.tools.winrust_look, |c| c.tools.winrust_look ^= true);
+    let own = !st.cfg.tools.winrust_look;
+    if own && (o.style.is_some() || o.corners.is_some()) || o.icons.is_some() {
+        l.section("How WinRust looks");
+    }
+    if let Some(s) = o.style.filter(|_| own) {
+        let label = match s {
+            Style::Windows => "Light or dark, like Windows",
+            Style::Fixed(n) => STYLES[n].1,
+        };
+        let widest = STYLES.iter().map(|s| s.1).chain(["Light or dark, like Windows"]).map(|n| l.ui.p.measure(n, 13.0, 600)).fold(0.0, f32::max);
+        l.select("Style", "For all its programs", label, widest, Menu::WinRustStyle);
+    }
+    // The other styles have colours of their own.
+    if let Some(a) = o.air.filter(|_| own && o.style == Some(Style::Fixed(0))) {
+        l.choose("Colours", "", &few(&COLOURS, a.colours, Change::Colours));
+        if a.colours > 0 {
+            l.switch("Scenery", "A picture drawn in the background", a.scenery, Act::WinRust(Change::Scenery(!a.scenery)));
+            l.choose("Transparency", "", &steps(&[("None", 0), ("10%", 10), ("20%", 20), ("35%", 35)], a.transparency, Change::Transparency));
+            l.choose("Grain", "", &steps(&[("None", 0), ("Fine", 25), ("Medium", 100), ("Strong", 300)], a.grain, Change::Grain));
+        }
+    }
+    if let Some(n) = o.corners.filter(|_| own) {
+        l.choose("Corners", "", &few(&["Like the style", "Round", "Square"], n, Change::Corners));
+    }
+    if let Some(n) = o.icons {
+        l.choose("Icons of its programs", "", &few(&["A", "B", "C"], n, Change::Icons));
+    }
+    if let Some(all) = o.left_out.as_ref().filter(|_| st.winrust.search) {
+        l.section("File search");
+        l.field("Leave out a folder", "Its path, or a name such as node_modules for all of them", Field::LeftOut, "D:\\Old");
+        for f in all {
+            l.button(f, "", tr("Remove"), Act::WinRust(Change::TakeBack(f.clone())));
+        }
+    }
+    let t = o.task;
+    if t != Default::default() {
+        l.section(tr("Task Manager"));
+        if o.task_runs {
+            l.note("Close WinRust's Task Manager to change these, in the notification area too. It writes its settings down again when it ends.");
+        }
+    }
+    if let Some(n) = t.theme {
+        l.choose(tr("Theme"), "", &few(&[tr("Light"), tr("Dark"), tr("Like Windows")], n, Change::TaskTheme));
+    }
+    if let Some(n) = t.speed {
+        l.choose("Update speed", "", &few(&["High", "Normal", "Low", "Paused"], n, Change::TaskSpeed));
+    }
+    if let Some(on) = t.tray {
+        l.switch("Keep running when closed", "It stays in the notification area", on, Act::WinRust(Change::TaskTray(!on)));
+    }
+    if let Some(on) = t.ask {
+        l.switch("Ask before ending several programs", "", on, Act::WinRust(Change::TaskAsk(!on)));
+    }
+    if let Some(exe) = smooth_platform::winrust::settings().filter(|_| st.winrust.settings) {
+        l.section("In WinRust's own settings");
+        for (title, sub, page) in [("Personalization", "Its own colours, and more about how it looks", "personal"), ("Updates of WinRust", "", "winrust")] {
+            l.button(title, sub, tr("Open"), Act::Jump(exe.clone(), page.into()));
+        }
+    }
+    if !o.programs.is_empty() {
+        l.section("Its programs");
+        for (name, exe) in &o.programs {
+            l.button(name, "", tr("Open"), Act::Jump(exe.clone(), String::new()));
         }
     }
 }
@@ -907,6 +1063,17 @@ fn pill(l: &mut List) {
         AtRest::Weather if cfg.weather.town.is_none() => l.button(tr("Town"), tr("Weather comes from Open-Meteo once you choose one"), tr("Choose"), Act::Open(What::Settings(Page::Feeds))),
         _ => {}
     }
+    l.toggle("Videos", "One behind other windows plays on in a small view", cfg.pill.video, |c| c.pill.video ^= true);
+    if cfg.pill.video {
+        let places = picks!(cfg.pill.video_at, pill.video_at;
+            "Bottom left" => VideoAt::BottomLeft, "Bottom right" => VideoAt::BottomRight, "Top left" => VideoAt::TopLeft, "Top right" => VideoAt::TopRight, "Pill" => VideoAt::Pill);
+        l.pick("Place of the video", "Drag it, and it snaps into the nearest corner", places);
+        l.pick(
+            "Size of the video",
+            "The wheel changes it too",
+            picks!(cfg.pill.video_width, pill.video_width; "Small" => crate::small::WIDTHS[0], "Medium" => crate::small::WIDTHS[1], "Large" => crate::small::WIDTHS[2]),
+        );
+    }
     l.toggle(tr("Music"), tr("What plays is listed below, so that you can leave it out"), cfg.pill.music, |c| c.pill.music ^= true);
     if cfg.pill.music {
         let mut all: Vec<&String> = cfg.pill.quiet.iter().chain(st.players.iter().map(|p| &p.app)).collect();
@@ -1225,6 +1392,7 @@ fn keys(l: &mut List) {
 /// How it went when a program was asked for its limits.
 fn asked(o: Outcome, who: Who) -> String {
     match o {
+        Outcome::None | Outcome::Limits if who == Who::Claude => "Asks every few minutes while you can see them. That costs nothing from the limit",
         Outcome::None | Outcome::Limits => tr("Starts it for a moment now and then. That costs nothing from the limit"),
         Outcome::Missing if who == Who::Claude => tr("Claude Code was not found on this computer"),
         Outcome::Missing if who == Who::Antigravity => "Its program for the terminal, agy, was not found on this computer",
@@ -1472,6 +1640,11 @@ mod tests {
             "general.name",
             "general.welcomed",
             "games.exes",
+            "games.borderless",
+            "games.smaller",
+            "games.enlarge_key",
+            "games.dots",
+            "games.quiet",
             "bar.pins",
             "bar.start_pins",
             "bar.hidden_apps",
@@ -1482,6 +1655,12 @@ mod tests {
             "bar.tray_order",
             "bar.by_tray",
             "bar.met_batteries",
+            "bar.met_downloads",
+            "bar.met_call",
+            "bar.met_spotify",
+            "discord.app",
+            "spotify.app",
+            "spotify.volume",
             "bar.tray_hidden",
             "pill.words",
             "pill.quiet",

@@ -139,6 +139,90 @@ fn over(st: &State) -> Toast {
     Toast { note, until: Instant::now() + Duration::from_secs(60), to: To::Timer(false) }
 }
 
+/// What the pages about Windows show.
+fn some_pc(st: &mut State) {
+    crate::loads::sample(&mut st.loads);
+    crate::call::sample(&mut st.talks);
+    use smooth_core::removal::Remove;
+    use smooth_platform::{display, engine, power, stats, storage, wallpaper};
+    const GB: u64 = 1 << 30;
+    let pc = &mut st.pc;
+    pc.screens = vec![display::Screen {
+        device: "1".into(),
+        label: "DELL U2723QE".into(),
+        monitor: 1,
+        size: (3840, 2160),
+        rate: 60,
+        sizes: vec![(3840, 2160), (2560, 1440), (1920, 1080)],
+        rates: vec![60, 30],
+        scale: Some(150),
+        scales: vec![100, 125, 150, 175],
+        best: 150,
+    }];
+    (pc.together, pc.plugged) = (Some(display::Together::Wide), 2);
+    pc.idle = Some(power::Idle { screen: [600, 180], sleep: [0, 900] });
+    let disk = |letter, label: &str, free, total| stats::Disk { letter, label: label.into(), free: free * GB, total: total * GB, busy: 0.0 };
+    pc.disks = vec![disk('C', "", 296, 953), disk('D', "Games", 84, 1862)];
+    pc.junk = Some(storage::Junk { temp: 3 * GB, bin: GB / 2 });
+    pc.folders = [(r"D:\Games\Tides", Some((61 * GB, 42 * GB)), false), (r"D:\Games\Harbour", Some((18 * GB, 18 * GB)), false), (r"D:\Work\Films", None, true)]
+        .map(|(f, sizes, busy)| (f.to_string(), crate::pc::Folder { sizes, busy }))
+        .into();
+    pc.defaults = vec![("Web pages", "Firefox".into()), ("PDF files", "Firefox".into()), ("Pictures", "Photos".into())];
+    pc.fit = Some(wallpaper::Fit::Fill);
+    let live = |title: &str| engine::Wallpaper { folder: title.into(), title: title.into(), preview: String::new() };
+    pc.engine = Some(engine::Engine { exe: String::new(), runs: true, all: ["Astronaut", "Beach", "Deep Space", "Neon Sunset", "Retro"].map(live).into(), now: vec![(0, 1)] });
+    {
+        use smooth_core::address::{servers, Proxy};
+        use smooth_core::updates::App;
+        use smooth_platform::security::{Health, Security};
+        use smooth_platform::shells::{Shell, State as Blocked};
+        use smooth_platform::{address, memory, updates};
+        let now = os::util::now();
+        let u = &mut pc.updates;
+        u.at = Some(now - 720);
+        let update = |title: &str, size, optional, driver| updates::Update { id: title.into(), title: title.into(), size, optional, driver };
+        u.windows = vec![
+            update("2027-01 Cumulative Update for Windows 11, version 25H2 for x64-based Systems (KB5073455)", 820 << 20, false, false),
+            update("Realtek - Audio - 6.0.9840.1", 42 << 20, true, true),
+        ];
+        let app = |name: &str, version: &str, to: &str| App { id: name.into(), name: name.into(), version: version.into(), to: to.into(), ..Default::default() };
+        u.apps = vec![
+            app("HandBrake 1.11.2", "1.11.2", "1.12.0"),
+            app("Tailscale", "1.106.4", "1.106.6"),
+            App { unknown: true, ..app("Old Scanner", "Unknown", "4.1") },
+            App { alone: true, ..app("Chatter", "1.0.1", "1.0.9") },
+        ];
+        u.chosen = [u.windows[0].id.clone(), u.apps[0].id.clone(), u.apps[1].id.clone()].into();
+        u.past = vec![updates::Past { title: "2026-12 Cumulative Update for .NET Framework 3.5 and 4.8.1 (KB5072033)".into(), at: now - 20 * 86400, ok: true }];
+        pc.security = Some(Security { virus: Health::Good, firewall: Health::Poor, asks: Health::Good, signatures: Some(now - 9000), secure_boot: Some(true), isolated: Some(false) });
+        let net = |number, name: &str, ip: &str| address::Adapter {
+            number,
+            name: name.into(),
+            ip: Some((ip.parse().unwrap(), 24)),
+            router: Some("192.168.1.1".parse().unwrap()),
+            dns: servers("1.1.1.1 1.0.0.1").unwrap(),
+            given: true,
+            dns_given: false,
+        };
+        pc.adapters = vec![net(2, "Ethernet", "192.168.1.20"), net(8, "Wi-Fi", "192.168.1.21")];
+        (pc.adapter, pc.by_hand) = (2, true);
+        pc.proxy = Some(Proxy { detect: true, server: "proxy.example.com:8080".into(), ..Default::default() });
+        pc.speed = Some(crate::pc::Speed {
+            clears: true,
+            shells: vec![(Shell::Start, Blocked::Free), (Shell::Search, Blocked::ByOther), (Shell::Widgets, Blocked::Blocked), (Shell::Phone, Blocked::Free)],
+            memory: Some(memory::Memory { free: 2 * GB, cache: 9 * GB, all: 32 * GB }),
+        });
+    }
+    st.cfg.games.borderless = vec![r"D:\Games\Tides\tides.exe".into()];
+    let game = |hwnd, title: &str, exe: &str| smooth_platform::wins::Win { hwnd, title: title.into(), aumid: String::new(), exe: exe.into(), pid: 0, minimized: false, monitor: 0 };
+    st.wins.extend([game(901, "Lanterns", r"D:\Steam\steamapps\common\Lanterns\lanterns.exe"), game(902, "Tiny Farm", r"D:\Old\farm.exe")]);
+    st.cfg.games.exes = vec![r"D:\Old\farm.exe".into()];
+    pc.borderless.extend(st.wins.first().map(|w| w.hwnd));
+    for a in &mut st.apps {
+        a.remove = Remove::Steam("1".into());
+    }
+}
+
 fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let page = |s: &str| Page::ALL.into_iter().find(|p| format!("{p:?}").to_lowercase() == s);
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
@@ -469,6 +553,95 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Settings(Page::Search)
         }
         "menu-system" => What::Menu(Menu::System),
+        "menu-newgame" => {
+            some_pc(st);
+            What::Menu(Menu::NewGame)
+        }
+        "menu-dns" => {
+            some_pc(st);
+            What::Menu(Menu::Dns(2))
+        }
+        "settings-winrust" | "menu-winrust" => {
+            use smooth_core::winrust::options::{Air, Options, Style, Task};
+            st.winrust = os::winrust::Parts { settings: true, search: true };
+            st.winrust_options = Options {
+                style: Some(Style::Fixed(0)),
+                air: Some(Air { colours: 2, ..Default::default() }),
+                corners: Some(0),
+                icons: Some(2),
+                task: Task { theme: Some(2), tray: Some(true), ask: Some(true), speed: Some(1) },
+                task_runs: true,
+                left_out: Some(vec!["node_modules".into(), "D:\\Old".into()]),
+                programs: vec![("Task Manager", "a.exe".into()), ("Photo viewer", "b.exe".into())],
+            };
+            if name == "menu-winrust" {
+                What::Menu(Menu::WinRustStyle)
+            } else {
+                What::Settings(Page::WinRust)
+            }
+        }
+        "settings-update-runs" => {
+            use crate::pc::Step;
+            use smooth_core::updates::End;
+            some_pc(st);
+            let u = &mut st.pc.updates;
+            (u.doing, u.restart) = (Some("Downloading, 42 %".into()), true);
+            let all = [Step::Ended(End::Done), Step::Runs, Step::Waits, Step::Ended(End::Failed("Close the program first".into()))];
+            u.steps = u.apps.iter().map(|a| a.id.clone()).zip(all).collect();
+            What::Settings(Page::Update)
+        }
+        "settings-display-trial" => {
+            some_pc(st);
+            st.pc.trial = Some(crate::pc::Trial::new(smooth_platform::display::Undo::Together(smooth_platform::display::Together::Wide)));
+            What::Settings(Page::Display)
+        }
+        "menu-resolution" | "menu-scale" | "menu-idle" | "menu-clean" => {
+            some_pc(st);
+            What::Menu(match name {
+                "menu-resolution" => Menu::Resolution("1".into()),
+                "menu-scale" => Menu::Scale("1".into()),
+                "menu-idle" => Menu::Idle(true, true),
+                _ => Menu::Clean,
+            })
+        }
+        "start-loads" => {
+            crate::loads::sample(&mut st.loads);
+            What::Start
+        }
+        "widget-downloads" => {
+            crate::loads::sample(&mut st.loads);
+            What::Widget(Island::Downloads)
+        }
+        "spotify" | "spotify-liked" | "spotify-out" | "page-spotify" | "page-spotify-in" => {
+            if name.ends_with("liked") {
+                st.tunes.place = smooth_core::spotify::Place::Liked;
+            }
+            if !matches!(name, "spotify-out" | "page-spotify") {
+                st.cfg.spotify.app = "0".repeat(32);
+                crate::tune::sample(&mut st.tunes);
+            }
+            if name.starts_with("page") {
+                What::Settings(Page::Spotify)
+            } else {
+                What::Spotify
+            }
+        }
+        "widget-call" => {
+            crate::call::sample(&mut st.talks);
+            What::Widget(Island::Call)
+        }
+        "island-spotify" => {
+            st.cfg.spotify.app = "0".repeat(32);
+            What::Island(Island::Spotify)
+        }
+        "island-call" => {
+            crate::call::sample(&mut st.talks);
+            What::Island(Island::Call)
+        }
+        "island-downloads" => {
+            crate::loads::sample(&mut st.loads);
+            What::Island(Island::Downloads)
+        }
         "menu-letters" => What::Menu(Menu::Letters),
         "menu-start" => What::Menu(Menu::StartApp("Notes".into())),
         "menu-language" => What::Menu(Menu::Language),
@@ -515,6 +688,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 What::Settings(Page::Islands)
             }
             Some(("settings", p)) => {
+                some_pc(st);
                 // `settings-bar-screen`: for one screen alone.
                 let one = p.strip_suffix("-screen");
                 st.only = one.map(|_| st.displays[1].key.clone());

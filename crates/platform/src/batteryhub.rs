@@ -1,14 +1,15 @@
 //! The batteries of devices that have a receiver of their own. The drivers of BatteryHub ask for them, in a second process: one of them
 //! may wait or fail without the bar noticing. See `smooth_core::batteryhub` for what they say.
-use smooth_core::batteryhub::{read, Found};
+use smooth_core::batteryhub::{ids, read, with, Extra, Found};
 use smooth_drivers::Drivers;
+use smooth_drivers_more::More;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, Command, Stdio};
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::core::{h, HSTRING};
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::System::Diagnostics::Debug::{SetErrorMode, SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX};
@@ -42,6 +43,35 @@ fn written(path: &Path) -> Option<String> {
     (age < OLD).then(|| std::fs::read_to_string(path).ok())?.map(|s| s.replace(['\r', '\n'], " "))
 }
 
+/// The devices that the drivers of BatteryHub do not know, asked with those of Battery Hub.
+#[derive(Default)]
+struct Second {
+    more: More,
+    found: Vec<Extra>,
+    asked: Option<Instant>,
+}
+impl Second {
+    /// Ask them, if it is time for that. `text` is what the first drivers have just said.
+    fn look(&mut self, text: &str) {
+        if self.asked.is_some_and(|t| t.elapsed() < EVERY) {
+            return;
+        }
+        let reported = ids(text);
+        let all = self.more.look(|v, p| smooth_drivers::knows(v, p) || reported.contains(&(v, p)));
+        self.found = all.into_iter().map(|d| Extra { name: d.name, kind: d.kind, percent: d.percent, charging: d.charging, bluetooth: d.bluetooth }).collect();
+        self.asked = Some(Instant::now());
+    }
+}
+fn say(text: String, last: &mut String) -> std::io::Result<()> {
+    if text.is_empty() || text == *last {
+        return Ok(());
+    }
+    let mut out = std::io::stdout();
+    writeln!(out, "{text}")?;
+    *last = text;
+    out.flush()
+}
+
 /// The second process: a line whenever something is new, until the first one closes the pipe or ends. A look that has begun is
 /// finished before, because a G435 stays silent if nobody does that.
 pub fn serve(args: &[String]) {
@@ -53,7 +83,7 @@ pub fn serve(args: &[String]) {
         let _ = std::io::stdin().read_to_end(&mut vec![]);
         drop(open);
     });
-    let (mut last, mut first) = (String::new(), true);
+    let (mut last, mut first, mut second) = (String::new(), true, Second::default());
     loop {
         let (text, wait) = if batteryhub_runs() {
             (file().and_then(|f| written(&f)), EVERY)
@@ -61,15 +91,16 @@ pub fn serve(args: &[String]) {
             (None, LOOK_FOR_SOMEBODY)
         } else {
             let (text, next) = drivers.look(during_audio);
-            (Some(text), next)
-        };
-        first = false;
-        if let Some(text) = text.filter(|t| !t.is_empty() && *t != last) {
-            let mut out = std::io::stdout();
-            if writeln!(out, "{text}").and_then(|()| out.flush()).is_err() {
+            // The second ones may take a while, and nobody has to wait for them.
+            if say(with(&text, &second.found), &mut last).is_err() {
                 break;
             }
-            last = text;
+            second.look(&text);
+            (Some(with(&text, &second.found)), next)
+        };
+        first = false;
+        if say(text.unwrap_or_default(), &mut last).is_err() {
+            break;
         }
         if closed.recv_timeout(wait) != Err(RecvTimeoutError::Timeout) {
             break;

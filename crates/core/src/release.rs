@@ -8,7 +8,7 @@ pub const REPO: &str = "Corelocked/smooth";
 /// What the tags of these releases begin with.
 const TAG: &str = "winrust-";
 /// Which release this is of those made from the same version of Smooth. Starts at 0 again with each new one of Smooth.
-const REVISION: u32 = 1;
+const REVISION: u32 = 14;
 /// How the file of a release ends that is the program, for this processor. A setup file is the program under another name.
 const FILE: &str = if cfg!(target_arch = "aarch64") { "-arm64.exe" } else { "-setup.exe" };
 /// Nothing this program has a reason to be bigger than.
