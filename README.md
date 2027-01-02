@@ -14,7 +14,9 @@
 - **A pill for the batteries.** Up to six devices, each with a ring and its percentage. A green ring with a bolt is charging, for devices that
   report it. Switch it on under *Settings → Islands → On the bar → Batteries of devices*.
 - **WinRust.** If you have [WinRust](https://github.com/HuhDept/WinRust) installed, Smooth searches files with it and opens its Settings for the pages
-  it has. WinRust is not included. The switch is under *Settings → General → Programs*.
+  it has. If it is missing, the setup file asks whether to fetch it from its own page. It installs its file search, Task Manager,
+  Settings, Shortcuts, disk analysis, photo viewer and file manager, but not its taskbar. WinRust keeps itself up to date. The switch is under
+  *Settings → General → Programs*.
 - **Antigravity's limits.** Next to those of Claude and Codex, once you switch on *Settings → AI limits → Ask Antigravity for its limits*. It needs Google's
   `agy`, installed and signed in. [More about it](#limits-from-anywhere).
 
@@ -214,8 +216,10 @@ machine learning and not from a known virus, but only Microsoft can take the det
 
 Needs Windows 11 on a 64-bit Intel or AMD processor. There is no build for ARM.
 
-**Updates** do not come by themselves in this version, because an update of the original Smooth would remove what was added. Look at the
-[releases](https://github.com/Corelocked/smooth/releases) now and then, and install a newer one over the old.
+**Updates** come from inside, from the [releases of this version](https://github.com/Corelocked/smooth/releases) and not from those of the
+original Smooth, which would remove what was added. When there is a new one, the pill says so; a click shows what is new, and *Update now*
+brings it. If the new version does not start, the old one takes its place again. Nothing is installed without that click, and
+*Settings → About* has a switch to stop looking. Versions up to `winrust-0.7.2` do not look yet, so install a newer one over them once.
 
 ## What it costs
 
@@ -237,10 +241,13 @@ time at rest comes from reading the load for the islands every two seconds, and 
 
 ## Privacy
 
-There is no telemetry and no account, and this version does not look for updates. Smooth only talks to the network for what you switch on:
+There is no telemetry and no account. One thing is on from the start, and can be switched off under *Settings → About*: a few times a
+day Smooth asks GitHub whether there is a new version. GitHub sees what it sees of every visitor, an address and the name of the program. Everything
+else talks to the network only once you switch it on:
 
 | | |
 |---|---|
+| New versions | nothing about you or your computer, to [GitHub](https://github.com/Corelocked/smooth/releases) |
 | Weather, and the air if you ask for it | what you type to find your town, then its coordinates (or those of where you are, to about a kilometre, if you choose that), to [Open-Meteo](https://open-meteo.com) |
 | GitHub activity | your public contributions page, once you enter a user name |
 | Calendars | the `.ics` addresses you add |

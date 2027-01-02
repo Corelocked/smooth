@@ -1234,7 +1234,7 @@ impl App {
                 }
             }
             Tick::Update => {
-                if crate::update::OFFERED && self.st.cfg.general.updates {
+                if self.st.cfg.general.updates {
                     if !self.st.update.busy() {
                         crate::update::look(&self.link);
                     }
@@ -3628,9 +3628,6 @@ impl App {
         }
     }
     pub fn look_for_update(&mut self) {
-        if !crate::update::OFFERED {
-            return;
-        }
         if !self.st.update.busy() {
             self.st.update.stage = Stage::Looking;
             self.dirty |= topic::UPDATE;
