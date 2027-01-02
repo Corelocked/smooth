@@ -153,6 +153,7 @@ pub fn room(st: &State, ctx: Ctx) -> f32 {
 pub fn widget_owner(what: &What) -> Option<Island> {
     match what {
         What::Weather | What::Calendar => Some(Island::Status),
+        What::Spotify => Some(Island::Spotify),
         // More apps belongs to the overflow button. Keep the app icons available.
         What::Widget(i) if *i != Island::Apps => Some(*i),
         _ => None,
@@ -636,6 +637,20 @@ mod tests {
         assert_eq!(anchored(&What::Widget(Island::Apps), button, &rest), button);
     }
 
+    #[test]
+    fn spotify_opens_over_its_icon() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.spotify.app = "0".repeat(32);
+        st.cfg.bar.meet_spotify();
+        let at = |places: &[(Island, Rect)], i| places.iter().find(|p| p.0 == i).unwrap().1;
+        let rest = at(&islands(&st, &sh, &mut ctx, None), Island::Spotify);
+        let open = islands(&st, &sh, &mut ctx, Some((Island::Spotify, (540.0, 515.0))));
+        let (list, pill) = (at(&open, Island::Spotify), at(&open, Island::Pill));
+        assert_eq!((list.w, list.h), (540.0, 515.0));
+        assert!(list.contains(rest.cx(), rest.cy()), "{list:?} {rest:?}");
+        assert!(pill.h <= bar::PILL_H && pill.right() <= list.x, "the pill stays as it is");
+    }
     #[test]
     fn panels_and_menus_stay_on_the_screen() {
         let (ctx, mut st) = screen(1366.0, 768.0);

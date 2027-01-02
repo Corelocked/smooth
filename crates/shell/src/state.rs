@@ -1334,6 +1334,10 @@ impl State {
     pub fn hide_on(&self, monitor: isize) -> Hide {
         self.cfg.bar.hide_on(self.key(monitor))
     }
+    /// Whether the icon of Spotify is on the bar.
+    pub fn spotify_on_bar(&self) -> bool {
+        !self.cfg.spotify.app.is_empty() && self.cfg.bar.zone(Island::Spotify).is_some()
+    }
     /// The islands of a screen, from left to right.
     pub fn islands_on(&self, monitor: isize) -> impl Iterator<Item = Island> + '_ {
         let key = self.key(monitor);

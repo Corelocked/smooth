@@ -2969,6 +2969,7 @@ impl App {
             What::Weather | What::Calendar | What::Quick(_) => Island::Status,
             What::Start if floats(&self.st, &what) => Island::Apps,
             What::Windows(_) => Island::Apps,
+            What::Spotify if self.st.spotify_on_bar() => Island::Spotify,
             _ => Island::Pill,
         };
         let from = from.or_else(|| {
