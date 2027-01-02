@@ -57,9 +57,55 @@ pub fn within(path: &str, folder: &str) -> bool {
     path.get(..folder.len()).is_some_and(|p| p.eq_ignore_ascii_case(folder)) && path[folder.len()..].starts_with('\\')
 }
 
+/// Where WinRust comes from, and what people can read about it.
+pub const PAGE: &str = "https://github.com/HuhDept/WinRust/releases/latest";
+pub const NEWEST: &str = "https://api.github.com/repos/HuhDept/WinRust/releases/latest";
+/// Nothing its installer has a reason to be bigger than.
+pub const LARGEST: u64 = 256 << 20;
+/// What its installer is told: the search, the task manager, disk analysis, the photo viewer, the settings, the shortcuts and the file
+/// manager. Not its taskbar, which would be in the way of Smooth, nor what takes the place of Explorer or removes parts of Windows.
+pub const INSTALL: &str = "install rust-search rtaskmgr-win32 wiztree photoview rust-settings rust-shortcuts rust-explorer-app --yes";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Installer {
+    pub url: String,
+    pub size: u64,
+    /// SHA-256 in small hexadecimal letters.
+    pub sum: String,
+}
+/// Its installer in the answer of [`NEWEST`]. One that cannot be checked is none.
+pub fn installer(json: &str) -> Option<Installer> {
+    let v: serde_json::Value = serde_json::from_str(json).ok()?;
+    let file = v.get("assets")?.as_array()?.iter().find(|a| a["name"] == "WinRust.exe")?;
+    let text = |k: &str| file.get(k).and_then(serde_json::Value::as_str);
+    let i = Installer { url: text("browser_download_url")?.into(), size: file.get("size")?.as_u64()?, sum: text("digest")?.to_lowercase().strip_prefix("sha256:")?.into() };
+    let whole = i.sum.len() == 64 && i.sum.bytes().all(|b| b.is_ascii_hexdigit()) && (1..=LARGEST).contains(&i.size);
+    (whole && i.url.starts_with("https://github.com/HuhDept/WinRust/releases/download/")).then_some(i)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn its_taskbar_stays_out() {
+        for not in ["all", "topbar", "rust-explorer", "wintools", "debloat", "purge"] {
+            assert!(!INSTALL.split(' ').any(|w| w == not), "{not}");
+        }
+    }
+    #[test]
+    fn only_an_installer_that_can_be_checked() {
+        let answer = |name: &str, url: &str, sum: &str, size: u64| {
+            installer(&serde_json::json!({ "assets": [{ "name": "manifest.txt" }, { "name": name, "size": size, "digest": sum, "browser_download_url": url }] }).to_string())
+        };
+        let (url, sum) = ("https://github.com/HuhDept/WinRust/releases/download/v0.9.1/WinRust.exe", format!("sha256:{}", "9B".repeat(32)));
+        assert_eq!(answer("WinRust.exe", url, &sum, 58_183_168), Some(Installer { url: url.into(), size: 58_183_168, sum: "9b".repeat(32) }));
+        assert_eq!(answer("WinRust-arm64.exe", url, &sum, 1), None);
+        assert_eq!(answer("WinRust.exe", "https://github.com/Other/WinRust/releases/download/v0.9.1/WinRust.exe", &sum, 1), None);
+        assert_eq!(answer("WinRust.exe", url, "sha256:12", 1), None);
+        assert_eq!(answer("WinRust.exe", url, "", 1), None);
+        assert_eq!(answer("WinRust.exe", url, &sum, 1 << 40), None);
+        assert_eq!(installer(r#"{"message": "Not Found"}"#), None);
+    }
     #[test]
     fn only_pages_it_has_leave_the_settings_of_windows() {
         assert_eq!(page("ms-settings:"), Some(""));

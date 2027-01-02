@@ -46,9 +46,6 @@ pub fn clean_beside(exe: &Path) {
     }
 }
 
-/// Not in this version: the next one of Smooth would come without the drivers for the batteries.
-pub const OFFERED: bool = false;
-
 pub fn look(link: &Link) {
     let link = link.clone();
     thread("update", move || {
@@ -212,7 +209,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("smooth.exe");
         std::fs::write(&exe, "the old one").unwrap();
-        let r = Release { version: release::Version(9, 9, 9), notes: vec![], url: String::new(), size: 0, sum: String::new(), page: String::new() };
+        let r = Release { version: release::Version(9, 9, 9, 0), notes: vec![], url: String::new(), size: 0, sum: String::new(), page: String::new() };
         assert!(replace(&exe, b"not a program", &r, false).is_err());
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "the old one");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);

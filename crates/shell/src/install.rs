@@ -2,9 +2,10 @@
 //! the connection to Claude Code. All of it belongs to the current user and can be undone.
 use crate::win::{call, Call};
 use smooth_core::i18n::{pair, tr};
+use smooth_core::release::Version;
 use smooth_core::store::write_atomic;
 use smooth_core::APP;
-use smooth_platform::{apps, taskbar, util};
+use smooth_platform::{apps, taskbar, util, winrust};
 use std::io::{Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -117,7 +118,7 @@ pub fn install() -> Done {
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
     for (k, v) in [
         ("DisplayName", APP),
-        ("DisplayVersion", env!("CARGO_PKG_VERSION")),
+        ("DisplayVersion", &Version::own().to_string()),
         ("Publisher", env!("CARGO_PKG_AUTHORS")),
         ("DisplayIcon", &path),
         ("InstallLocation", &home().to_string_lossy()),
@@ -140,6 +141,32 @@ pub fn install() -> Done {
     Ok(())
 }
 
+/// The setup file brings WinRust as well, where the parts Smooth works with are missing. From its own page, and only if the user says yes:
+/// its search takes the place of the one of Windows.
+pub fn offer_winrust() {
+    let there = winrust::parts();
+    if (there.settings && there.search) || cfg!(target_arch = "aarch64") || std::env::var_os("SMOOTH_TEST").is_some() {
+        return;
+    }
+    let say = |text: &str, kind| unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(APP), kind | MB_SETFOREGROUND | MB_TOPMOST) };
+    let question = "Smooth is installed.\n\n\
+        Install the WinRust apps too? They are file search, Task Manager, Settings, Shortcuts, disk analysis, a photo viewer and a file manager. \
+        Smooth works together with the first three.\n\n\
+        WinRust's search replaces Windows Search, so searching in Explorer, Outlook and the Start menu of Windows stops working. Its Task Manager \
+        opens instead of the one of Windows. Removing them in WinRust brings both back.\n\n\
+        About 60 MB are downloaded from WinRust's own page on GitHub, and Windows asks for permission. That can take a few minutes.";
+    if say(question, MB_YESNO | MB_ICONQUESTION) != IDYES {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("smooth-winrust-{}", std::process::id()));
+    let done = winrust::fetch(&dir).and_then(|f| winrust::install(&f));
+    let _ = std::fs::remove_dir_all(&dir);
+    match done {
+        Ok(()) => say("WinRust is installed.", MB_OK | MB_ICONINFORMATION),
+        Err(e) => say(&format!("Smooth is installed, but WinRust is not.\n\n{e}\n\nYou can install it yourself: {}", smooth_core::winrust::PAGE), MB_OK | MB_ICONWARNING),
+    };
+}
+
 /// After an update: *Installed apps* in Windows should show the version that is there now.
 pub fn refresh() {
     let to = home().join("smooth.exe");
@@ -147,7 +174,7 @@ pub fn refresh() {
         return;
     }
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
-    let _ = util::reg_set_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion", env!("CARGO_PKG_VERSION"));
+    let _ = util::reg_set_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion", &Version::own().to_string());
     let _ = util::reg_set_u32(HKEY_CURRENT_USER, REMOVE, "EstimatedSize", size);
 }
 
