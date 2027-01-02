@@ -18,7 +18,7 @@
 - **Antigravity's limits.** Next to those of Claude and Codex, once you switch on *Settings → AI limits → Ask Antigravity for its limits*. It needs Google's
   `agy`, installed and signed in. [More about it](#limits-from-anywhere).
 
-Everything else is Smooth 0.7.1, and the rest of this page is about both.
+Everything else is Smooth 0.7.2, and the rest of this page is about both.
 
 ![Dark theme: quick settings, home panel and Start above the bar](docs/images/dark.jpg)
 
