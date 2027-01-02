@@ -139,7 +139,7 @@ pub fn stands(s: &Stand) -> (&'static str, String) {
         Stand::In => ("Connected to Discord", "The bar shows a call as soon as you are in one".into()),
         Stand::Away => ("Waiting for Discord", "It is not running at the moment".into()),
         Stand::Asks => ("Discord asks you", "Choose “Authorize” in the window of Discord".into()),
-        Stand::Ask => ("Discord has to ask you once", "It opens a window for that. Smooth can see your calls and mute you, but not others, and read no messages".into()),
+        Stand::Ask => ("Discord has to ask you once", "It opens a window for that. Uni Launcher can see your calls and mute you, but not others, and read no messages".into()),
         Stand::Wrong(e) => ("Discord said no", e.clone()),
     }
 }

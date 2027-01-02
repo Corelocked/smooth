@@ -176,11 +176,11 @@ fn wait(l: TcpListener, state: &str, over: impl Fn() -> bool) -> Result<String, 
         };
         let end = came_back(&first_line(&mut c), state);
         let (code, text) = match &end {
-            Some(Ok(_)) => ("200 OK", "Smooth may use your Spotify now. You can close this page."),
+            Some(Ok(_)) => ("200 OK", "Uni Launcher may use your Spotify now. You can close this page."),
             Some(Err(_)) => ("200 OK", "Nothing was allowed. You can close this page."),
             None => ("404 Not Found", ""),
         };
-        let page = format!("<!doctype html><meta charset=utf-8><title>Smooth</title><body style=\"font:18px Segoe UI,sans-serif;margin:20vh auto;text-align:center\">{text}");
+        let page = format!("<!doctype html><meta charset=utf-8><title>Uni Launcher</title><body style=\"font:18px Segoe UI,sans-serif;margin:20vh auto;text-align:center\">{text}");
         let _ = write!(c, "HTTP/1.1 {code}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n{page}", page.len());
         if let Some(e) = end {
             return e;
@@ -337,7 +337,7 @@ impl Worker {
         let bind = || TcpListener::bind((Ipv4Addr::LOCALHOST, PORT)).map_err(|_| std::thread::sleep(Duration::from_millis(150))).ok();
         let l = match (0..8).find_map(|_| bind()) {
             Some(l) => l,
-            None => return self.say(Said::Stand(Stand::Wrong(format!("Another program is using port {PORT}, or another Smooth is signing in")))),
+            None => return self.say(Said::Stand(Stand::Wrong(format!("Another program is using port {PORT}, or another Uni Launcher is signing in")))),
         };
         self.say(Said::Stand(Stand::Asks));
         self.say(Said::Open(permission(&self.app, &state, &sum)));

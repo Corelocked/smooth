@@ -216,7 +216,7 @@ pub fn proxy(l: &mut List) {
 /// What a program of Windows is, and what is lost without it.
 fn shell(s: Shell) -> (&'static str, &'static str) {
     match s {
-        Shell::Start => ("Block the Start menu of Windows", "It opens no more, even while Smooth is closed"),
+        Shell::Start => ("Block the Start menu of Windows", "It opens no more, even while Uni Launcher is closed"),
         Shell::Search => ("Block the search of Windows", "Searching in its Start menu stops too"),
         Shell::Widgets => ("Block the widgets of Windows", "News and weather beside the taskbar"),
         Shell::Phone => ("Block \u{201c}Resume\u{201d} from the phone", "Offers to go on with what was open on your phone"),

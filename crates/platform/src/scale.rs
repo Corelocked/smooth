@@ -443,7 +443,7 @@ fn show(game: HWND, dots: bool, stop: HANDLE) -> Result<()> {
         RegisterClassExW(&class);
         let mut all = screen(game).ok_or_else(Error::empty)?;
         let ex = WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT;
-        let window = CreateWindowExW(ex, CLASS, w!("Smooth"), WS_POPUP, all.x, all.y, all.w, all.h, None, None, Some(hi.into()), None)?;
+        let window = CreateWindowExW(ex, CLASS, w!("Uni Launcher"), WS_POPUP, all.x, all.y, all.w, all.h, None, None, Some(hi.into()), None)?;
         SetLayeredWindowAttributes(window, COLORREF(0), 255, LWA_ALPHA)?;
         let chain: IDXGISwapChain2 = {
             let d = DXGI_SWAP_CHAIN_DESC1 {

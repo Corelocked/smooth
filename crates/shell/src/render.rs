@@ -52,6 +52,8 @@ pub fn run(args: &[String]) -> Result<()> {
         if has("12h") {
             st.cfg.general.clock = smooth_core::config::Clock::H12;
         }
+        // Without the launcher.
+        st.launcher = !has("alone");
         if has("many") {
             many(&mut st);
         }
@@ -135,7 +137,7 @@ fn sing(st: &mut State) {
 }
 /// What a timer says at its end.
 fn over(st: &State) -> Toast {
-    let note = os::notify::Note { app: smooth_core::APP.into(), aumid: String::new(), title: tr("Time is up").into(), body: smooth_core::i18n::exact(600), source: None, ..st.notes[0].clone() };
+    let note = os::notify::Note { app: smooth_core::TITLE.into(), aumid: String::new(), title: tr("Time is up").into(), body: smooth_core::i18n::exact(600), source: None, ..st.notes[0].clone() };
     Toast { note, until: Instant::now() + Duration::from_secs(60), to: To::Timer(false) }
 }
 
@@ -939,7 +941,7 @@ fn new_version(newer: bool) -> Update {
     let item = |t: &str| Note::Item(t.into());
     let notes = vec![
         Note::Head("New".into()),
-        item("Smooth updates itself: the pill tells when there is a new version, one click brings it."),
+        item("Uni Launcher updates itself: the pill tells when there is a new version, one click brings it."),
         item("Windows can be moved to another screen by dragging their preview."),
         Note::Head("Better".into()),
         item("Alt+Tab lays windows out wider than tall."),

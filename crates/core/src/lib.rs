@@ -60,5 +60,9 @@ pub mod winrust;
 
 pub use smooth_shapes::{color, geom, rect, Rect};
 
-/// The one place the product name lives.
+/// What the program is called among files, in the registry and in `--version`. Settings and updates are found by it, so it stays.
 pub const APP: &str = "Smooth";
+/// What people read: this version is a part of Uni Launcher.
+pub const TITLE: &str = "Uni Launcher";
+/// Where it must not be taken for the launcher itself, which has versions of its own and is removed on its own.
+pub const TASKBAR: &str = "Uni Launcher taskbar";
