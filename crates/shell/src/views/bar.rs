@@ -32,14 +32,14 @@ const WORDS_W: f32 = 320.0;
 pub const CODE_SIZE: (f32, f32) = (400.0, 196.0);
 
 /// Lays things out along the bar: from left to right, or `down`. Without a painter it only measures.
-struct Flow<'u, 'a, 'p> {
+pub(super) struct Flow<'u, 'a, 'p> {
     ui: Option<&'u mut Ui<'a, 'p>>,
     sh: &'u Shared,
-    c: Palette,
+    pub(super) c: Palette,
     /// How far it has got, and how thick the island is.
     x: f32,
     h: f32,
-    down: bool,
+    pub(super) down: bool,
 }
 impl<'a, 'p> Flow<'_, 'a, 'p> {
     /// An island that runs down is as wide as others are high, so texts have a line each.
@@ -67,21 +67,21 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
             rect(from, side, self.x - from, self.h - 2.0 * side)
         }
     }
-    fn add(&mut self, w: f32, f: impl FnOnce(&mut Ui<'a, 'p>, Rect)) {
+    pub(super) fn add(&mut self, w: f32, f: impl FnOnce(&mut Ui<'a, 'p>, Rect)) {
         let r = if self.down { rect(0.0, self.x, self.h, w) } else { rect(self.x, 0.0, w, self.h) };
         if let Some(ui) = &mut self.ui {
             f(ui, r);
         }
         self.x += w;
     }
-    fn gap(&mut self, w: f32) {
+    pub(super) fn gap(&mut self, w: f32) {
         self.x += w;
     }
     fn text(&mut self, s: &str, size: f32, weight: u16, col: Color) {
         self.sized(s, s, size, weight, col);
     }
     /// Text in the space `like` would take, so that the island does not twitch with every digit.
-    fn sized(&mut self, s: &str, like: &str, size: f32, weight: u16, col: Color) {
+    pub(super) fn sized(&mut self, s: &str, like: &str, size: f32, weight: u16, col: Color) {
         if self.down {
             // Smaller, if it has to be, but with the same height.
             let fit = (self.h - 7.0) / self.wide(s, size, weight).max(self.wide(like, size, weight)).max(1.0);
@@ -102,7 +102,7 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
         self.add(size + 2.0, |ui, r| ui.p.icon(glyph, r, size, col));
     }
     /// Between a sign and its number. They are closer below each other.
-    fn step(&mut self, w: f32) {
+    pub(super) fn step(&mut self, w: f32) {
         self.x += if self.down { 2.0 } else { w };
     }
 }
@@ -146,8 +146,8 @@ pub fn draw(ui: &mut Ui, i: Island) {
         };
         s.tip = match i {
             // A number alone says neither which limit it is nor whether that much is used or left.
-            Island::Ai | Island::Batteries => Some(s.detail.clone()).filter(|d| !d.is_empty()),
-            Island::ShowDesktop => Some(s.label.clone()),
+            Island::Ai | Island::Batteries | Island::Downloads | Island::Call => Some(s.detail.clone()).filter(|d| !d.is_empty()),
+            Island::ShowDesktop | Island::Spotify => Some(s.label.clone()),
             // What was left out, and which number it is.
             i if i.meter() && (upright || st.cfg.bar.meters != Meters::Full) => Some(format!("{} · {}", s.label, s.detail)),
             Island::ScreenTime | Island::Github if upright => Some([s.label.as_str(), &s.detail].join(" · ").trim_end_matches(" · ").into()),
@@ -233,6 +233,8 @@ fn detail(st: &State, i: Island, monitor: isize) -> String {
         }
         Island::ScreenTime => span(st.screen.total(Date::of(st.now))),
         Island::Batteries => levels(&batteries(st)).join(comma()),
+        Island::Downloads => super::loads::aloud(st),
+        Island::Call => super::call::aloud(st),
         Island::Pill if st.pill(monitor) == Pill::Idle => match &st.weather {
             Some(w) if st.cfg.pill.at_rest == AtRest::Weather => degrees(st, w.temp) + comma() + super::widgets::sky_name(w.sky),
             _ => resting(st),
@@ -241,6 +243,8 @@ fn detail(st: &State, i: Island, monitor: isize) -> String {
     }
 }
 
+/// The green of Spotify, which its logo has everywhere.
+const SPOTIFY: Color = smooth_core::color::rgb(0x1ED760);
 /// Islands that are one big button: what they are called and what they open.
 fn whole(st: &State, i: Island, monitor: isize) -> Option<(String, Act)> {
     let w = |s: &'static str| Some((tr(s).to_string(), Act::Toggle(What::Widget(i))));
@@ -268,6 +272,9 @@ fn whole(st: &State, i: Island, monitor: isize) -> Option<(String, Act)> {
         Island::ScreenTime => w("Screen time"),
         Island::Wallpaper => w("Wallpaper"),
         Island::Batteries => Some((super::settings::island_name(i).into(), Act::Toggle(What::Quick(Quick::Bluetooth)))),
+        Island::Downloads => w("Downloads"),
+        Island::Call => w("Discord call"),
+        Island::Spotify => Some(("Spotify".into(), Act::Toggle(What::Spotify))),
         Island::ShowDesktop => Some((super::settings::island_name(i).into(), Act::ShowDesktop)),
         Island::Status | Island::Apps | Island::Tray | Island::Desktops => None,
     }
@@ -647,6 +654,14 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::Apps => return apps(f, st, ctx),
         Island::Tray => return tray(f, st, ctx),
         Island::Desktops => return desks(f, st),
+        Island::Call => return super::call::island(f, st),
+        Island::Spotify => {
+            // Without an application it could only say that there is none.
+            if !st.cfg.spotify.app.is_empty() {
+                f.add(H, |ui, r| super::marks::draw(ui.p, "spotify", r.center(22.0, 22.0), if c.edge.is_some() { c.text } else { SPOTIFY }));
+            }
+            return;
+        }
         Island::ShowDesktop => return f.add(H, |ui, r| ui.p.icon(g::SCREEN, r, 18.0, c.text)),
         Island::Batteries => {
             let all = batteries(st);
@@ -668,6 +683,21 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.icon(g::BOLT, 12.0, col);
                 }
             }
+            return f.gap(if f.down { 9.0 } else { 13.0 });
+        }
+        Island::Downloads => {
+            let l = &st.loads;
+            if l.open().next().is_none() {
+                return;
+            }
+            let (part, runs) = (l.part(), l.busy() > 0);
+            f.gap(7.0);
+            f.add(28.0, |ui, r| {
+                ui.p.ring(r.cx(), r.cy(), 13.0, 2.6, part.unwrap_or(0.0), if runs { c.accent } else { c.dim }, c.track);
+                ui.p.icon(if runs { g::DOWNLOAD } else { g::PAUSE }, r, 13.0, if runs { c.text } else { c.dim });
+            });
+            f.step(6.0);
+            f.sized(&super::loads::short(st), "", 13.0, 600, if runs { c.text } else { c.dim });
             return f.gap(if f.down { 9.0 } else { 13.0 });
         }
         Island::Status => {
@@ -1776,6 +1806,18 @@ mod tests {
         use super::*;
         let st = State::new(Default::default(), plain());
         assert!(matches!(whole(&st, Island::ShowDesktop, 0), Some((_, Act::ShowDesktop))));
+    }
+    #[test]
+    fn spotify_is_one_click_away() {
+        use super::*;
+        let mut st = State::new(Default::default(), plain());
+        assert!(matches!(whole(&st, Island::Spotify, 0), Some((_, Act::Toggle(What::Spotify)))));
+        let easel = crate::ui::tests::Easel::new();
+        let ctx = crate::ui::tests::screen(1080.0);
+        let w = |st: &State| size(st, &easel.gfx.shared, ctx, Island::Spotify).0;
+        assert_eq!(w(&st), 0.0, "nothing to open yet");
+        st.cfg.spotify.app = "0".repeat(32);
+        assert_eq!(w(&st), H);
     }
 
     #[test]

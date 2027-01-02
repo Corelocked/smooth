@@ -10,13 +10,40 @@
 
 - **Batteries of wireless devices.** The drivers of [BatteryHub](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) are built in, so mice, keyboards,
   headsets and controllers with a 2.4 GHz receiver show their charge, not only Bluetooth devices. BatteryHub itself is not needed. Which devices work
-  depends on [its drivers](crates/drivers).
+  depends on [its drivers](crates/drivers). Devices they do not know are asked with the drivers of [Battery Hub](crates/drivers-more), another program.
 - **A pill for the batteries.** Up to six devices, each with a ring and its percentage. A green ring with a bolt is charging, for devices that
   report it. Switch it on under *Settings → Islands → On the bar → Batteries of devices*.
+- **Windows in the settings.** The settings open with pages about Windows itself: display, sound, network, Bluetooth, power, storage, installed
+  apps, wallpaper and games. A new resolution goes back by itself after 15 seconds unless you keep it. What the pages cannot change yet opens in the
+  settings of WinRust or Windows with a click. The pages about Smooth are below them.
+- **Wallpaper Engine.** If you have it from Steam, *Settings → Wallpaper* shows your wallpapers and switches, pauses and mutes them.
+- **Borderless windows.** *Settings → Games* takes the frame off the window of a game and lets it fill the screen, once or each time it starts. It lists the
+  games that are open; one it does not know can be added there.
+- **Small windows on the whole screen.** Win+Shift+Z shows the window in front as large as the screen, with an edge-following filter or with square
+  pixels for old games. The mouse goes on working. It is the scaling part of programs such as Lossless Scaling, without made-up frames.
+- **Small videos.** A video in a browser window behind others plays on in a small view with Smooth's look, at the bottom left of the screen. Click it
+  to go there, drag it, or scroll to resize it. Protected videos stay black. *Settings → Islands* switches it off and has its place and size.
+  It snaps into the nearest corner when you let go.
+- **Downloads.** Files come through Smooth instead of the browser, in several parts at once. You can close the browser, and after a restart they go on
+  where they were. They show in the pill and in Start. [How to connect your browser](#downloads).
+- **Torrents.** `.torrent` files and magnet links, with the same list and the same pill. [What is done to keep that safe](#torrents).
+- **Your Discord call.** The bar shows who is in the call with you, who talks, and who is muted or deafened, without opening Discord.
+  [How to connect it](#discord).
+- **Spotify without its app.** Your playlists, liked songs, albums and the search are in the pill, and play there. You need Spotify Premium.
+  [How to connect it](#spotify).
+- **Updates.** One list of what is new for Windows and, as far as `winget` knows them, for your apps. You choose what is installed.
+- **Security.** Shows whether the virus scanner, the firewall and the rest are on, looks for viruses, and switches the firewall on if it is off. It
+  switches no protection off.
+- **Addresses.** *Settings → Network* has the IP address, the DNS servers and the proxy.
+- **Memory and programs of Windows.** *Settings → Power and speed* clears the file cache when memory runs short, and keeps the Start menu, search,
+  widgets and "Resume" of Windows from starting. All of it is off until you switch it on, and can be undone there.
+- **Quiet background programs.** *Settings → Power and speed* gives programs with all windows minimised Windows' efficiency mode.
+- **Smaller folders.** *Settings → Storage* has Windows compress the files of a game or another folder, and undoes it. Games read them as before.
 - **WinRust.** If you have [WinRust](https://github.com/HuhDept/WinRust) installed, Smooth searches files with it and opens its Settings for the pages
   it has. If it is missing, the setup file asks whether to fetch it from its own page. It installs its file search, Task Manager,
-  Settings, Shortcuts, disk analysis, photo viewer and file manager, but not its taskbar. WinRust keeps itself up to date. The switch is under
-  *Settings → General → Programs*.
+  Settings, Shortcuts, disk analysis, photo viewer and file manager, but not its taskbar. WinRust keeps itself up to date.
+  *Settings → WinRust* has the switch, and the settings of WinRust that can be changed from here: how it looks, the folders its search
+  leaves out and its Task Manager. *Look like Smooth* gives its programs Smooth's colours, font and corners, and puts their own back when switched off. The others open in its own Settings with a click.
 - **Antigravity's limits.** Next to those of Claude and Codex, once you switch on *Settings → AI limits → Ask Antigravity for its limits*. It needs Google's
   `agy`, installed and signed in. [More about it](#limits-from-anywhere).
 
@@ -25,7 +52,8 @@ Everything else is Smooth 0.7.2, and the rest of this page is about both.
 ![Dark theme: quick settings, home panel and Start above the bar](docs/images/dark.jpg)
 
 Smooth takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program
-written in Rust, drawn by the compositor that Windows itself uses. No browser engine, no background service, no account.
+written in Rust, drawn by the compositor that Windows itself uses. No browser engine, except for the one of Windows while
+Spotify plays, no background service, no account.
 
 > **State: 0.7, early.** It runs, and it is careful with your taskbar, but it is young, so expect
 > rough edges. `smooth --try` starts it next to the normal taskbar and changes nothing.
@@ -74,7 +102,7 @@ What you chose for the same letters before comes first. Pinned apps can be dragg
 Below them are all apps, as tiles or as a list with letters. Start opens out of the pill, at its button or in the middle of the screen, and the web is
 searched with the engine you like, or with an address of your own.
 Files come from the index of Windows, or from that of [Everything](https://www.voidtools.com) or [WinRust](https://github.com/HuhDept/WinRust). Where the settings of
-WinRust are installed, they open for the pages they have. *Settings → General → Programs* has a switch for it.
+WinRust are installed, they open for the pages they have. *Settings → WinRust* has a switch for it.
 
 **Alt+Tab** shows live windows. Type to filter, press a number to jump, Delete or Ctrl+W to close.
 
@@ -178,7 +206,10 @@ Replacing a part of the system is only acceptable if it can never leave you with
 - What the taskbar was like is written down **before** it is hidden.
 - A second, tiny process waits for the first. When Smooth quits, crashes or is killed, even together with its process tree, that one
   puts the taskbar back. After a crash it also starts Smooth again, unless it had been running for less than a minute.
-- No system file is touched, nothing is injected into other programs, no administrator rights are needed.
+- No system file is touched, nothing is injected into other programs, no administrator rights are needed for the bar.
+- A few things in the settings do need them: updates, a fixed address or DNS, the firewall, the memory and blocking. Windows asks each time, and
+  a second copy of Smooth does [that one thing](crates/platform/src/admin.rs) and ends. Only clearing the memory leaves something behind: a copy of Smooth in
+  `Program Files\Smooth` and a task of Windows that starts it. Switching it off, or removing Smooth, takes both away, and ends the blocking too.
 - If all else fails: `smooth --restore`.
 
 ## Getting it
@@ -221,9 +252,64 @@ original Smooth, which would remove what was added. When there is a new one, the
 brings it. If the new version does not start, the old one takes its place again. Nothing is installed without that click, and
 *Settings → About* has a switch to stop looking. Versions up to `winrust-0.7.2` do not look yet, so install a newer one over them once.
 
+## Downloads
+
+*Settings → Downloads* has everything about them: the folder, how many at once, and the connection to the browser. Brave, Chrome, Edge and other browsers made from
+Chromium need a small extension for it. It is in Smooth, not in a store, so you add it by hand once:
+
+1. *Settings → Downloads → Add Smooth to your browser* opens the page of your browser for extensions. *Copy* below it copies the folder it asks for.
+2. Switch on *Developer mode* on that page, choose *Load unpacked*, paste the folder there and confirm.
+
+The browser will say that the extension can read all websites. It needs the sign-in of the site a download comes from, or files behind one could not be
+fetched, and hands over only that, only for the file, and only to Smooth on the same computer. What needs the browser itself stays there: files a page
+makes by itself, those sent by a form, and anything in a private window. If Smooth is not running, the browser downloads as before.
+
+Without the extension, copy an address and type it in Start: one of the results downloads it.
+
+If the server allows it, a download that was broken off goes on where it was, also after the computer was off. If not, or if the file has changed meanwhile, it starts anew.
+
+### Torrents
+
+Choose Smooth for `.torrent` files and magnet links under *Settings → Downloads → Open torrents and magnet links here*.
+
+- The part that talks to strangers is a process of its own, which cannot start other programs.
+- Every piece is checked against the torrent. Names that lead out of the folder, or that Windows would take for something else, are changed.
+- Nothing is opened by itself, and all files are marked as coming from the internet, so Windows checks programs before they start.
+- Nothing is uploaded unless you switch that on, and no port is opened for others.
+
+None of this makes a file harmless that was made to do harm, and the others who share a torrent see your internet address, as with every program for
+torrents. Only a VPN hides it.
+
+## Discord
+
+Smooth asks the Discord app on your computer who is in the call. It does not work with Discord in a browser. Discord lets a program do that only for the people
+who own it, so you make an application of your own there, once and for free: *Settings → Discord* has the steps. You end up with its *Client ID*, which goes
+into Smooth, and Discord then asks you whether Smooth may see your calls and change your own voice settings. It cannot mute others or read messages. The client
+secret is never needed.
+
+The panel of the call and the small picture have buttons to mute and deafen yourself, to leave the call, and to share your screen. Discord takes a mute back when
+the program that has set it ends, so if you quit Smooth, look at your microphone. Sharing is something Discord does not document for other programs; if it does not
+allow that, the button is not there.
+
+While Discord is behind other windows or minimised, a stream or the cameras of your call are shown in the same small view as videos. Smooth recognises them by
+what moves, and shows a stream first, otherwise whoever talks. Your own stream is left out. If a video plays behind other windows too, one more button switches between the two. People who watch your stream do not see the small picture, unless you allow it under *Settings → Discord*. With the arrows you choose yourself, and the round arrow lets Smooth choose again. If it finds nothing, the button *Show the picture* on the panel of the call shows all of Discord. A minimised window is not painted, so Smooth keeps
+Discord just outside of the screen for that time and puts it back where it was. Closed to the tray, Discord has no picture.
+
+## Spotify
+
+Smooth shows your playlists and plays them with the player Spotify makes for web pages, so the Spotify app is not needed. Spotify Premium is. As with Discord you
+make an application of your own at Spotify, once and for free: *Settings → Spotify* has the steps. Its *Client ID* goes into Smooth, and your browser then opens
+a page on which you allow it. The client secret is never needed. About every half year Spotify wants you to sign in again.
+
+Open it with its icon on the bar, which *Settings → Islands* can move or take away, from the home panel, from the music card while it plays, or by typing *Spotify* into the search. Spotify tells such applications only what is in your own
+playlists; those of others can be played, but their songs are not listed. Songs cannot be saved as files: Spotify protects them, and Smooth leaves that as it is.
+
+The player runs in WebView2, the browser that is part of Windows, in a process of its own. It takes a few hundred MB while it is there, starts with the first
+song and ends ten minutes after the last one. Smooth is not made or approved by Spotify.
+
 ## What it costs
 
-Measured by the author of Smooth with the original, which has fewer parts. The file of this version is between 5 and 6 MB.
+Measured by the author of Smooth with the original, which has fewer parts. The file of this version is about 10 MB.
 
 Release build, Ryzen 7 9800X3D, Radeon RX 7900 XTX, Windows 11 build 26300, December 2026:
 
@@ -248,10 +334,15 @@ else talks to the network only once you switch it on:
 | | |
 |---|---|
 | New versions | nothing about you or your computer, to [GitHub](https://github.com/Corelocked/smooth/releases) |
+| Updates of Windows and apps | only when you open *Settings → Updates* or look again there: Windows asks Microsoft, and `winget` its own lists, as they do without Smooth |
 | Weather, and the air if you ask for it | what you type to find your town, then its coordinates (or those of where you are, to about a kilometre, if you choose that), to [Open-Meteo](https://open-meteo.com) |
 | GitHub activity | your public contributions page, once you enter a user name |
 | Calendars | the `.ics` addresses you add |
 | Lyrics | title and artist of each song you play, once, to [LRCLIB](https://lrclib.net) |
+| Downloads | the site a file comes from, with the sign-in your browser has for it, as the browser would do |
+| Torrents | the trackers in the torrent, the public list of those who share it, and these people: they see your internet address and what you fetch |
+| Discord | once you connect it: Discord's own permission for your application, renewed about once a week, and the pictures of the people in your call. Who is in it comes from the app on your computer, and is not kept |
+| Spotify | once you connect it: what you look at, search and play, to Spotify, and the covers from there. Its permission is kept encrypted for your Windows account, and its player keeps its own files next to it until you disconnect |
 | AI plan limits | the `https://` addresses you add, if any; Claude Code, Codex and Antigravity ask their own makers when you let Smooth start them |
 
 Login codes are found by looking at notifications on your computer, stay there, and are never written to the disk unless you
@@ -259,7 +350,9 @@ pin one. The clipboard list, pictures included, is a folder on your computer and
 you drag out or open is an ordinary file from then on. The list can be switched off, and
 leaves out what password managers mark as private, and text that looks like an access key. AI plan limits come from files T3 Code, the Claude app, Codex and, if you
 switch it on, Orca keep on your computer and from the status line of Claude Code, which you can connect and disconnect in the settings. If you allow it there, Smooth
-also starts Claude Code, Codex and the `agy` of Antigravity now and then, hidden, to ask them how much is left. They use their own sign-in; Smooth never signs in anywhere,
+also starts Claude Code, Codex and the `agy` of Antigravity now and then, hidden, to ask them how much is left: Claude Code
+every minute while you have the limits open and every five while they are on the bar, the others every ten and thirty. If you have set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, Claude Code
+leaves the limits out, so Smooth lifts that for its own question only, during which Claude Code may send its maker usage or error data too. Your settings stay as they are. They all use their own sign-in; Smooth never signs in anywhere,
 and never reads the keys of another program. The pictures of people in notifications come from the list of notifications Windows keeps, which
 is only read while the home panel, the pill or login codes need it.
 
@@ -275,7 +368,8 @@ A program in the place of the taskbar sees more than most. None of this leaves y
   under the pointer.
 - **Files of others.** The list of notifications of Windows, the recent files, the names of new downloads if you want to be told, the lists of games of Steam, and
   what T3 Code, the Claude app, Codex, Copilot, OpenCode and Orca keep about limits and sessions. Changed are only the status line of Claude Code when you connect it, with a copy of the old
-  file beside it, and the shortcut to a recent file that you take off the list.
+  file beside it, the shortcut to a recent file that you take off the list, and the settings of WinRust you change under *Settings → WinRust*. What
+  a newer WinRust writes in another way is left alone.
 
 ## Several accounts of Claude Code
 
@@ -336,6 +430,8 @@ runs that one command of it, at most every ten minutes and only while the limits
 | [`crates/compose`](crates/compose) | glass, shadows, text and springs on the Windows compositor |
 | [`crates/core`](crates/core) | everything decided without asking Windows; fully unit-tested |
 | [`crates/platform`](crates/platform) | windows, sound, media, notifications, network, taskbar |
+| [`crates/drivers-more`](crates/drivers-more) | the drivers of Battery Hub, for devices the others do not know |
+| [`crates/torrent`](crates/torrent) | torrents, in a process of their own |
 | [`crates/shell`](crates/shell) | the program |
 
 [docs/DESIGN.md](docs/DESIGN.md) explains how it works and why. [CONTRIBUTING.md](CONTRIBUTING.md) says how to change it.
@@ -344,7 +440,10 @@ The film and the banner above are code too: see [`film`](film).
 ## Licence
 
 Smooth is by [fursonek](https://github.com/fursonek/smooth) and contributors, the drivers for batteries by
-[krisgfx9](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) and contributors, WinRust by [HuhDept](https://github.com/HuhDept/WinRust) and contributors.
+[krisgfx9](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor) and contributors, more of them by the
+[Battery Hub contributors](https://github.com/battery-hub/battery-hub) under MIT, WinRust by [HuhDept](https://github.com/HuhDept/WinRust) and contributors.
+The player for Spotify is shown with [webview2-com](https://github.com/wravery/webview2-rs) by Bill Avery, under MIT.
+Torrents are fetched with [librqbit](https://github.com/ikatson/rqbit) by Igor Katson and contributors, under Apache 2.0.
 
 The program is free software under the [GNU GPL, version 3](LICENSE). `motion`, `shapes` and `compose` can be used in anything, under
 MIT or Apache 2.0. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0.

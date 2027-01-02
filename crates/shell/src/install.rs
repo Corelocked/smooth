@@ -194,6 +194,13 @@ pub fn uninstall() -> Done {
             let _ = std::fs::remove_file(f);
         }
     }
+    // Windows asks for that one, as it asked before it was put there.
+    if smooth_platform::admin::anything_left() {
+        let _ = smooth_platform::admin::ask(&smooth_platform::admin::Job::Leave, |_| {});
+    }
+    crate::browser::leave();
+    // Its programs would keep our look for ever.
+    let _ = smooth_platform::winrust::dress(None);
     set_autostart(false)?;
     let _ = std::fs::remove_file(shortcut());
     crate::update::clean_beside(&to);

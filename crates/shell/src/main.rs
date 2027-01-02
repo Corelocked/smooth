@@ -2,6 +2,8 @@
 mod acts;
 mod app;
 mod ask;
+mod browser;
+mod call;
 mod clips;
 mod drop;
 mod guard;
@@ -10,14 +12,18 @@ mod input;
 mod install;
 mod jobs;
 mod layout;
+mod loads;
 mod overlay;
+mod pc;
 mod pick;
 mod render;
 mod search;
+mod small;
 mod start;
 mod state;
 mod surface;
 mod take;
+mod tune;
 mod ui;
 mod uia;
 mod update;
@@ -55,6 +61,17 @@ fn main() {
             std::process::exit(1);
         }
     };
+    if first.starts_with("chrome-extension://") {
+        return browser::relay();
+    }
+    if browser::is_torrent(first) {
+        return browser::open_torrent(first);
+    }
+    if first == smooth_platform::admin::ARG {
+        // Before anything else, as this one has more rights than the user.
+        let ok = com() && smooth_platform::admin::serve(&args[1..]);
+        std::process::exit(!ok as i32);
+    }
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     smooth_core::i18n::set_language(util::system_look().language);
     match first {
@@ -79,6 +96,21 @@ fn main() {
                 guard::ended(pid, Duration::from_secs(10));
             }
         }
+        smooth_platform::scale::ARG => {
+            if let Err(e) = smooth_platform::scale::serve(&args[1..]) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        smooth_platform::pip::ARG => {
+            let _ = small::serve(&args[1..]);
+        }
+        smooth_platform::spotify::ARG => {
+            if smooth_platform::spotify::serve(&args[1..]).is_err() {
+                std::process::exit(1);
+            }
+        }
+        smooth_platform::torrent::ARG => std::process::exit(smooth_torrent::serve()),
         smooth_platform::batteryhub::ARG => smooth_platform::batteryhub::serve(&args[1..]),
         "--install" => end(install::install()),
         "--uninstall" => end(install::uninstall()),
@@ -90,6 +122,11 @@ fn main() {
             std::process::exit(2);
         }
     }
+}
+
+fn com() -> bool {
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+    unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok()
 }
 
 fn run(trial: bool) {

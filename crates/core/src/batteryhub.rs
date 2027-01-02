@@ -1,7 +1,7 @@
 //! Batteries that Windows does not know, such as those of mice and headsets with a receiver of their own. The drivers of BatteryHub
 //! ask for them: <https://github.com/krisgfx9/Wireless-Device-Battery-Monitor>. They are in the crate `smooth-drivers`.
 use crate::bluetooth::{Bluetooth, DeviceKind};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 /// A device as BatteryHub knows it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -52,6 +52,44 @@ pub fn read(json: &str) -> Vec<Found> {
         Some(Found { name: name.into(), kind, percent, charging: d["charging"].as_bool() == Some(true), via, container, bluetooth })
     };
     all["devices"].as_array().map_or(vec![], |d| d.iter().filter_map(one).collect())
+}
+
+/// What the second set of drivers has found: the crate `smooth-drivers-more`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Extra {
+    pub name: String,
+    /// In the words of BatteryHub, such as "mouse".
+    pub kind: &'static str,
+    pub percent: u8,
+    pub charging: bool,
+    pub bluetooth: bool,
+}
+/// Maker and model of all devices in there, also of those that are away.
+pub fn ids(json: &str) -> Vec<(u16, u16)> {
+    let Ok(all) = serde_json::from_str::<Value>(json) else { return vec![] };
+    let hex = |s: &str| u16::from_str_radix(s, 16).ok();
+    let one = |d: &Value| d["id"].as_str()?.split_once(':').and_then(|(v, p)| Some((hex(v)?, hex(p)?)));
+    all["devices"].as_array().map_or(vec![], |d| d.iter().filter_map(one).filter(|id| *id != (0, 0)).collect())
+}
+/// The same text with more devices in it. One that is there by its name already stays as it is.
+pub fn with(json: &str, more: &[Extra]) -> String {
+    let Ok(mut all) = serde_json::from_str::<Value>(json) else { return json.into() };
+    let Some(devices) = all["devices"].as_array_mut().filter(|_| !more.is_empty()) else { return json.into() };
+    for m in more {
+        let there = devices.iter().any(|d| d["connected"].as_bool() != Some(false) && d["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(&m.name)));
+        if !there {
+            // One that charges may just as well be on its cable.
+            let via = if m.bluetooth {
+                "Bluetooth"
+            } else if m.charging {
+                ""
+            } else {
+                "2.4 GHz receiver"
+            };
+            devices.push(json!({ "name": m.name, "kind": m.kind, "via": via, "percent": m.percent, "charging": m.charging, "connected": true }));
+        }
+    }
+    all.to_string()
 }
 /// `{00000000-0000-0000-0000-000000000000}` as a number.
 fn number(guid: &str) -> u128 {
@@ -120,6 +158,16 @@ mod tests {
     }
     fn levels(all: &[Bluetooth]) -> Vec<(&str, Option<u8>)> {
         all.iter().map(|d| (d.name.as_str(), d.battery)).collect()
+    }
+    #[test]
+    fn the_second_drivers_only_add() {
+        let text = r#"{"devices":[{"id":"1532:053a","name":"Razer","kind":"headset","via":"2.4 GHz receiver","percent":40},{"id":"0000:0000","name":"Old"}]}"#;
+        assert_eq!(ids(text), [(0x1532, 0x053a)]);
+        assert_eq!(with(text, &[]), text);
+        let extra = |name: &str, percent| Extra { name: name.into(), kind: "mouse", percent, charging: false, bluetooth: false };
+        let all = read(&with(text, &[extra("razer", 90), extra("Rapoo VT9", 70)]));
+        assert_eq!(all.iter().map(|f| (f.name.as_str(), f.percent, f.via)).collect::<Vec<_>>(), [("Razer", Some(40), "2.4 GHz"), ("Old", None, ""), ("Rapoo VT9", Some(70), "2.4 GHz")]);
+        assert_eq!(with("not json", &[extra("x", 1)]), "not json");
     }
     #[test]
     fn reads_what_batteryhub_writes() {

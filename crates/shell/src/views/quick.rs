@@ -15,7 +15,7 @@ const W: f32 = 384.0;
 const PAD: f32 = 16.0;
 const TRAY_COLS: usize = 8;
 /// Where Windows has its Bluetooth devices, and pairs new ones.
-const DEVICES: &str = "ms-settings:bluetooth";
+pub const DEVICES: &str = "ms-settings:bluetooth";
 
 /// The icons in the quick settings themselves.
 fn tray(st: &State) -> Vec<usize> {
@@ -527,7 +527,7 @@ fn main(ui: &mut Ui, mut a: Rect) {
     }
     let mut foot = a.cut_top(36.0);
     ui.icon_button(foot.cut_right(36.0), g::POWER, tr("Power"), Act::Open(What::Menu(Menu::Power)));
-    ui.icon_button(foot.cut_right(36.0), g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General)));
+    ui.icon_button(foot.cut_right(36.0), g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::FIRST)));
     ui.icon_button(foot.cut_right(36.0), g::LOCK, tr("Lock"), Act::Session(Session::Lock));
     if let Some(b) = &st.battery {
         ui.p.icon(battery_glyph(b), foot.cut_left(24.0), 18.0, battery_color(b, &c, c.text));
@@ -573,7 +573,7 @@ fn drive(ui: &mut Ui, r: Rect, d: &Drive) {
 }
 
 /// How a device is connected, and whether it is being charged.
-fn charging(how: &str, d: &Bluetooth) -> String {
+pub fn charging(how: &str, d: &Bluetooth) -> String {
     if d.charging {
         format!("{how} · {}", tr("Charging"))
     } else {
@@ -623,7 +623,7 @@ fn wifi(ui: &mut Ui, mut a: Rect) {
 
 /// What a click on a paired device does. Only headphones and speakers can be asked, and one that was asked is left alone
 /// until it has answered. Windows knows more about the others.
-fn device(st: &State, d: &Bluetooth) -> Option<Act> {
+pub fn device(st: &State, d: &Bluetooth) -> Option<Act> {
     match st.net.asked(d) {
         Some(a) if !a.failed => None,
         _ if d.audio => Some(Act::Device(d.container, !d.connected)),
@@ -704,7 +704,7 @@ fn power(ui: &mut Ui, mut a: Rect) {
     ui.out.body = Some((a, st.plans.len() as f32 * 42.0));
 }
 
-fn choice(ui: &mut Ui, r: Rect, label: &str, on: bool, act: Act) {
+pub fn choice(ui: &mut Ui, r: Rect, label: &str, on: bool, act: Act) {
     let c = ui.c;
     if on {
         ui.chosen(r, 12.0, 0.22);
@@ -863,7 +863,7 @@ fn part(ui: &mut Ui, r: Rect, title: &str, page: &str) {
     ui.text(title, r, 12.5, 600, ui.c.dim);
 }
 
-fn under_way(connect: bool) -> &'static str {
+pub fn under_way(connect: bool) -> &'static str {
     if connect {
         tr("Connecting…")
     } else {
@@ -902,11 +902,11 @@ fn line(ui: &mut Ui, r: Rect, (t, glyph): (Tile, char), name: &str, (sub, col): 
     }
 }
 
-fn session_height(st: &State) -> f32 {
+pub fn session_height(st: &State) -> f32 {
     st.sound.sessions.len().max(1) as f32 * 56.0
 }
 
-fn sessions(ui: &mut Ui, mut a: Rect) {
+pub fn sessions(ui: &mut Ui, mut a: Rect) {
     let (st, c) = (ui.st, ui.c);
     if st.sound.sessions.is_empty() {
         ui.text(tr("Nothing is playing"), a.cut_top(40.0).inset(4.0, 0.0), 13.0, 400, c.faint);

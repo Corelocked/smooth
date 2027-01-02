@@ -68,6 +68,10 @@ choice!(
     TellOn { All, Main, Used }
 );
 choice!(
+    /// Where a video from another window stands while it is small: in a corner of the screen, or on the pill.
+    VideoAt { BottomLeft, BottomRight, TopLeft, TopRight, Pill }
+);
+choice!(
     /// The corner of the screen where notifications have a card of their own, if any.
     Corner { Off, TopLeft, TopRight, BottomLeft, BottomRight }
 );
@@ -224,6 +228,12 @@ pub enum Island {
     Github,
     ScreenTime,
     Batteries,
+    /// What is being downloaded, as long as something is.
+    Downloads,
+    /// Who is in the call with us, as long as we are in one.
+    Call,
+    /// The way to the playlists, once Spotify is connected.
+    Spotify,
     Wallpaper,
     Tray,
     Desktops,
@@ -244,6 +254,9 @@ impl Island {
         Island::Github,
         Island::ScreenTime,
         Island::Batteries,
+        Island::Downloads,
+        Island::Call,
+        Island::Spotify,
         Island::Wallpaper,
         Island::Tray,
         Island::Desktops,
@@ -332,6 +345,9 @@ pub struct Config {
     pub search: SearchCfg,
     pub alerts: Alerts,
     pub games: Games,
+    pub downloads: Downloads,
+    pub discord: Discord,
+    pub spotify: Spotify,
     pub feeds: Feeds,
     pub ai: Ai,
     pub tools: Tools,
@@ -354,10 +370,12 @@ pub struct Tools {
     pub settings: String,
     /// Use the settings and the file search of WinRust where they are installed.
     pub winrust: bool,
+    /// Give the programs of WinRust our colours, font and corners.
+    pub winrust_look: bool,
 }
 impl Default for Tools {
     fn default() -> Tools {
-        Tools { task_manager: String::new(), file_manager: String::new(), settings: String::new(), winrust: true }
+        Tools { task_manager: String::new(), file_manager: String::new(), settings: String::new(), winrust: true, winrust_look: false }
     }
 }
 impl Tools {
@@ -570,6 +588,12 @@ pub struct Bar {
     pub tray_arrow: bool,
     /// The rings for batteries have been given an island, or taken off theirs. Whoever had them before there was one gets it once.
     pub met_batteries: bool,
+    /// The same for downloads, when the first one comes.
+    pub met_downloads: bool,
+    /// And for calls.
+    pub met_call: bool,
+    /// And for Spotify, when it is connected.
+    pub met_spotify: bool,
 }
 
 /// Where a screen differs from the others. What is not said here follows the settings for all of them.
@@ -662,6 +686,9 @@ impl Bar {
             return;
         }
         self.met_batteries |= i == Island::Batteries;
+        self.met_downloads |= i == Island::Downloads;
+        self.met_call |= i == Island::Call;
+        self.met_spotify |= i == Island::Spotify;
         for z in Self::ZONES {
             self.row_mut(z).retain(|x| *x != i);
         }
@@ -736,6 +763,33 @@ impl Bar {
             let row = self.row_mut(self.zone(Island::Status).unwrap_or_default());
             let at = row.iter().position(|i| *i == Island::Status).unwrap_or(0);
             row.insert(at, Island::Batteries);
+        }
+    }
+    /// The first download brings its island along.
+    pub fn meet_downloads(&mut self) {
+        if !std::mem::replace(&mut self.met_downloads, true) {
+            self.join_status(Island::Downloads);
+        }
+    }
+    /// The same for the first call.
+    pub fn meet_call(&mut self) {
+        if !std::mem::replace(&mut self.met_call, true) {
+            self.join_status(Island::Call);
+        }
+    }
+    /// Spotify gets a place right behind the pill, which its panel grows out of.
+    pub fn meet_spotify(&mut self) {
+        if std::mem::replace(&mut self.met_spotify, true) || self.zone(Island::Spotify).is_some() {
+            return;
+        }
+        let Some(z) = self.zone(Island::Pill) else { return self.join_status(Island::Spotify) };
+        self.move_to(Island::Spotify, z, Some(Island::Pill));
+    }
+    fn join_status(&mut self, i: Island) {
+        if self.zone(i).is_none() {
+            let row = self.row_mut(self.zone(Island::Status).unwrap_or_default());
+            let at = row.iter().position(|i| *i == Island::Status).unwrap_or(0);
+            row.insert(at, i);
         }
     }
     pub fn toggle_tray_pin(&mut self, key: &str) {
@@ -928,6 +982,11 @@ pub struct PillCfg {
     pub music: bool,
     /// Players whose music it leaves out, by the names Windows has for them.
     pub quiet: Vec<String>,
+    /// A video that plays in a window behind others, small in front of them.
+    pub video: bool,
+    pub video_at: VideoAt,
+    /// How wide that is, with a scale of 100%.
+    pub video_width: u32,
     /// Keys for the music while it is pointed at.
     pub keys: bool,
     /// A line that shows how far the song is.
@@ -1068,6 +1127,55 @@ pub struct Alerts {
 pub struct Games {
     pub step_aside: bool,
     pub exes: Vec<String>,
+    /// Programs whose windows lose their frame and fill the screen.
+    pub borderless: Vec<String>,
+    /// Folders Windows was asked to keep smaller on the disk.
+    pub smaller: Vec<String>,
+    /// Win+Shift+Z shows the window in front on the whole screen.
+    pub enlarge_key: bool,
+    /// Every dot as a square, for old games, instead of a smooth picture.
+    pub dots: bool,
+    /// Programs with all windows minimised leave the fast part of the processor to others.
+    pub quiet: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Downloads {
+    /// Take over what a browser with our extension is about to download.
+    pub browser: bool,
+    /// Where they go; empty: where Windows keeps downloads.
+    pub folder: String,
+    /// For one file, and how many files at the same time. The others wait.
+    pub connections: u32,
+    pub at_once: u32,
+    pub in_start: bool,
+    /// Others get some of a torrent while it comes.
+    pub share: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Discord {
+    /// Show who is in the call.
+    pub call: bool,
+    /// The number of the application the user has made for it at Discord.
+    pub app: String,
+    /// The pictures of people, which come from Discord. Without: their first letters.
+    pub faces: bool,
+    /// A stream or the cameras, small while Discord is behind others or minimised.
+    pub picture: bool,
+    /// Whoever watches the stream of the user sees the small picture too.
+    pub in_stream: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Spotify {
+    /// The number of the application the user has made for it at Spotify.
+    pub app: String,
+    /// How loud it plays, of 1.
+    pub volume: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1221,6 +1329,9 @@ impl Default for Bar {
             tray_hidden: vec![],
             tray_arrow: false,
             met_batteries: false,
+            met_downloads: false,
+            met_call: false,
+            met_spotify: false,
         }
     }
 }
@@ -1255,7 +1366,21 @@ impl Default for Status {
 }
 impl Default for PillCfg {
     fn default() -> Self {
-        Self { at_rest: AtRest::Greeting, words: String::new(), brightness: true, changes: false, music: true, quiet: vec![], keys: true, progress: false, player: false, lyrics: false }
+        Self {
+            at_rest: AtRest::Greeting,
+            words: String::new(),
+            brightness: true,
+            changes: false,
+            music: true,
+            quiet: vec![],
+            video: true,
+            video_at: VideoAt::BottomLeft,
+            video_width: 360,
+            keys: true,
+            progress: false,
+            player: false,
+            lyrics: false,
+        }
     }
 }
 impl Default for Home {
@@ -1338,7 +1463,22 @@ impl Default for Alerts {
 }
 impl Default for Games {
     fn default() -> Self {
-        Self { step_aside: true, exes: vec![] }
+        Self { step_aside: true, exes: vec![], borderless: vec![], smaller: vec![], enlarge_key: true, dots: false, quiet: false }
+    }
+}
+impl Default for Downloads {
+    fn default() -> Self {
+        Self { browser: true, folder: String::new(), connections: 8, at_once: 3, in_start: true, share: false }
+    }
+}
+impl Default for Discord {
+    fn default() -> Self {
+        Self { call: true, app: String::new(), faces: true, picture: true, in_stream: false }
+    }
+}
+impl Default for Spotify {
+    fn default() -> Self {
+        Self { app: String::new(), volume: 0.6 }
     }
 }
 impl Default for Feeds {
@@ -1420,6 +1560,9 @@ impl Config {
             search: section(&t, "search"),
             alerts: section(&t, "alerts"),
             games: section(&t, "games"),
+            downloads: section(&t, "downloads"),
+            discord: section(&t, "discord"),
+            spotify: section(&t, "spotify"),
             feeds: section(&t, "feeds"),
             ai: section(&t, "ai"),
             tools: section(&t, "tools"),
@@ -1473,7 +1616,9 @@ impl Config {
             let mut seen = std::collections::HashSet::new();
             ids.retain(|id| seen.insert(id.clone()));
         }
+        self.spotify.volume = if self.spotify.volume.is_finite() { self.spotify.volume.clamp(0.0, 1.0) } else { 0.6 };
         self.alerts.seconds = self.alerts.seconds.clamp(2, 60);
+        (self.downloads.connections, self.downloads.at_once) = (self.downloads.connections.clamp(1, 16), self.downloads.at_once.clamp(1, 10));
         self.home.focus_minutes = self.home.focus_minutes.clamp(1, 240);
         self.home.break_minutes = self.home.break_minutes.clamp(0, 60);
         self.home.remind_minutes = self.home.remind_minutes.clamp(0, 24 * 60);
@@ -1538,6 +1683,19 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn spotify_comes_behind_the_pill_and_only_once() {
+        let mut b = Bar::default();
+        b.meet_spotify();
+        let z = b.zone(Island::Pill).unwrap();
+        assert_eq!(b.zone(Island::Spotify), Some(z));
+        let row = b.row_mut(z).clone();
+        assert!(row.windows(2).any(|w| w == [Island::Pill, Island::Spotify]));
+        // Whoever takes it away does not get it back.
+        b.put(Island::Spotify, None);
+        b.meet_spotify();
+        assert_eq!(b.zone(Island::Spotify), None);
+    }
     #[test]
     fn a_reset_touches_only_what_it_names() {
         let mut c = Config::default();

@@ -207,7 +207,9 @@ std::string Json() {
         const auto v = battery_state::Resolve(e.st, e.reading, now, kPollMs, true);
         out += more ? ",{" : "{";
         more = true;
-        out += "\"key\":" + Quoted(key) + ",\"name\":" + Quoted(e.st.name) + ",\"kind\":\"" + Kind(e.st.kind) + "\",\"via\":" + Quoted(e.st.via) +
+        char id[10];
+        snprintf(id, sizeof(id), "%04x:%04x", e.st.vid, e.st.pid);
+        out += "\"id\":\"" + std::string(id) + "\",\"key\":" + Quoted(key) + ",\"name\":" + Quoted(e.st.name) + ",\"kind\":\"" + Kind(e.st.kind) + "\",\"via\":" + Quoted(e.st.via) +
                ",\"percent\":" + std::to_string(v.percent) + ",\"millivolts\":" + std::to_string(e.st.millivolts) + ",\"charging\":" + (v.charging && !v.full ? "true" : "false") + ",\"connected\":" + (e.st.connected ? "true" : "false") + "}";
     }
     return out + "]}";

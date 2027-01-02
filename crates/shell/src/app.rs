@@ -98,6 +98,8 @@ pub enum Tick {
     Stats,
     /// Something the pill shows has run out.
     Pill,
+    /// Something was typed into the search of Spotify.
+    Songs,
     /// The pause was more than the gap between two songs.
     Song,
     Windows,
@@ -129,6 +131,8 @@ pub enum Tick {
     Passing,
     /// Check the last window switch after the other thread has handled it.
     Activation,
+    /// Is there still memory free?
+    Memory,
     /// Put what was chosen where the user was writing.
     Paste,
     /// The picture of a screenshot reaches the pill.
@@ -155,6 +159,11 @@ pub enum Tick {
     Files,
     Towns,
     Rescan,
+    /// Is the new picture on a screen right?
+    Trial,
+    /// A window that wants no frame has had time to get ready.
+    Borderless,
+    Quiet,
     /// Switch night light, once the clicks have stopped.
     Night,
     /// Read the batteries of the devices with a ring.
@@ -231,6 +240,7 @@ pub struct Unsaved {
     pub todos: bool,
     pub own: bool,
     pub stash: bool,
+    pub loads: bool,
     pub screen: bool,
     pub habits: bool,
 }
@@ -382,6 +392,10 @@ pub struct App {
     active: bool,
     tray_menu: Option<TrayMenu>,
     passing: Option<Passing>,
+    /// Until when a window that appears was opened from the settings.
+    opening: Option<Instant>,
+    /// The one the settings have gone behind, or 0.
+    ahead: isize,
     // The world outside.
     /// Screens covered by something that is full screen, and those where a window reaches the bar.
     pub covered: Vec<isize>,
@@ -495,6 +509,9 @@ fn shared(apps: &[os::apps::App]) -> Vec<&str> {
     apps.iter().map(|a| if a.shared { a.name.as_str() } else { "" }).collect()
 }
 
+/// Where a small video has room, as `room_for_video` gives it.
+pub type VideoRoom = (windows::Win32::Foundation::RECT, i32, f32, (i32, i32, bool));
+
 impl App {
     pub fn new(run: Run) -> Result<App> {
         let _ = std::fs::create_dir_all(util::data_dir());
@@ -512,6 +529,9 @@ impl App {
         st.own = store::load(&file(OWN));
         st.stash = store::load_with(&file(STASH), vault::unseal);
         st.stash.most = Some(st.cfg.feeds.remember);
+        if !run.trial || crate::loads::alone() {
+            st.loads = crate::loads::Loads::new(store::load_with(&file(crate::loads::FILE), vault::unseal));
+        }
         st.screen = store::load(&file(SCREEN));
         st.habits = store::load(&file(HABITS));
         st.contrast = util::contrast();
@@ -591,6 +611,8 @@ impl App {
             before: 0,
             took_from_game: None,
             passing: None,
+            opening: None,
+            ahead: 0,
             active: false,
             tray_menu: None,
             covered: vec![],
@@ -664,6 +686,9 @@ impl App {
         if a.st.cfg.alerts.downloads {
             os::downloads::watch(a.link.post(Msg::Downloaded));
         }
+        a.resume_loads();
+        a.follow_call(false);
+        a.follow_tunes(false);
         os::apps::watch(a.link.post(|()| Msg::AppsChanged));
         let link = a.link.clone();
         // To the very end.
@@ -898,7 +923,7 @@ impl App {
         }
         self.look_at_devices();
         let mixing = match self.panel() {
-            Some(What::Quick(Quick::Sound)) => true,
+            Some(What::Quick(Quick::Sound) | What::Settings(Page::Sound)) => true,
             Some(What::Quick(Quick::Main)) => self.st.mixer,
             Some(What::Home) => self.st.cfg.home.media && self.st.track.is_some(),
             Some(What::Player) => true,
@@ -1075,6 +1100,8 @@ impl App {
             Tick::Rested => crate::uia::publish(self),
             Tick::Windows | Tick::Newcomer => {
                 self.windows();
+                self.look_for_frames();
+                self.look_for_quiet();
                 self.look_around();
             }
             Tick::Activation => {
@@ -1174,15 +1201,20 @@ impl App {
                     jobs::towns(&self.link, &q);
                 }
             }
+            Tick::Songs => self.find_songs(),
             Tick::Rescan => {
                 let cmd = match self.panel() {
-                    Some(What::Quick(Quick::Wifi)) => net::Cmd::Scan,
-                    Some(What::Quick(Quick::Bluetooth)) => net::Cmd::Devices,
+                    Some(What::Quick(Quick::Wifi) | What::Settings(Page::Network)) => net::Cmd::Scan,
+                    Some(What::Quick(Quick::Bluetooth) | What::Settings(Page::Bluetooth)) => net::Cmd::Devices,
                     _ => return,
                 };
                 let _ = self.to.net.send(cmd);
                 self.after(Tick::Rescan, 10_000);
             }
+            Tick::Trial => self.trial(),
+            Tick::Borderless => self.take_frames(),
+            Tick::Quiet => self.make_quiet(),
+            Tick::Memory => self.look_at_memory(),
             Tick::Night => {
                 if let Some(on) = self.st.night {
                     os::night::switch(on);
@@ -1213,19 +1245,20 @@ impl App {
             Tick::Github => {
                 if !self.st.cfg.feeds.github.is_empty() {
                     jobs::github(&self.link, &self.st.cfg.feeds.github);
-                    // On the bar it is looked at all the time.
-                    let minutes = if self.st.cfg.bar.zone(Island::Github).is_some() { 15 } else { 60 };
+                    let looks = self.shows(|i| i == Island::Github) || self.visible && self.panel() == Some(&What::Widget(Island::Github));
+                    let minutes = if looks { 5 } else { 60 };
                     self.after(Tick::Github, minutes * 60_000);
                 }
             }
             Tick::Limits => {
                 let by = match self.panel() {
-                    Some(What::Widget(Island::Ai) | What::Settings(Page::Ai)) => Audience::Panel,
+                    Some(What::Widget(Island::Ai) | What::Settings(Page::Ai)) if self.visible => Audience::Panel,
                     _ if self.shows(|i| i == Island::Ai) => Audience::Bar,
                     _ => Audience::Nobody,
                 };
                 jobs::limits(&self.link, &self.st.cfg.ai, by);
-                self.after(Tick::Limits, if self.st.cfg.bar.zone(Island::Ai).is_some() { 60_000 } else { 600_000 });
+                let seen = by == Audience::Panel || self.st.cfg.bar.zone(Island::Ai).is_some();
+                self.after(Tick::Limits, if seen { 60_000 } else { 600_000 });
             }
             Tick::Agents => {
                 Maker::ALL.into_iter().for_each(|by| self.look_at_agents(by));
@@ -1329,6 +1362,10 @@ impl App {
                         // What is typed now goes elsewhere.
                         self.set_field(None);
                     }
+                    if self.opening.is_some() {
+                        // A question for a file is no window that Windows tells of.
+                        self.after(Tick::Windows, 40);
+                    }
                 }
             }
             Ev::Shell(code, h) => self.shell(code, h),
@@ -1397,6 +1434,9 @@ impl App {
                     if self.st.cfg.alerts.any_agents() {
                         self.after(Tick::Agents, 0);
                     }
+                    if self.st.cfg.bar.zone(Island::Github).is_some() {
+                        self.later(Tick::Github, 2000);
+                    }
                 }
             }
             Ev::Power => {
@@ -1423,7 +1463,7 @@ impl App {
                 let was = self.st.bright.replace(v);
                 smooth_platform::indicator::told(v, was.is_some_and(|b| b != v));
                 // The slider in the panel follows.
-                if matches!(self.panel(), Some(What::Quick(_))) && !matches!(&self.grab, crate::input::Grab::Slide(Slide::Brightness(_), ..)) {
+                if matches!(self.panel(), Some(What::Quick(_) | What::Settings(Page::Display))) && !matches!(&self.grab, crate::input::Grab::Slide(Slide::Brightness(_), ..)) {
                     let _ = self.to.light.send(power::Cmd::Refresh);
                 }
                 if was.is_none() {
@@ -1459,7 +1499,7 @@ impl App {
                 self.save_now();
             }
             Ev::Call(Call::Quit) => self.quit(),
-            Ev::Call(Call::Show) => self.open(What::Settings(Page::General), None, None),
+            Ev::Call(Call::Show) => self.open(What::Settings(Page::FIRST), None, None),
             Ev::Drop(h, load, at, files, pictures, text) => self.dropped(h, load, at, files, pictures, text),
             Ev::Drag(h, load, at) => self.dragged(h, load, at),
             Ev::Ask(h, n, a) => self.asked(h, n, a),
@@ -1689,6 +1729,7 @@ impl App {
         if self.screens.iter().any(|s| s.input == h) || h == 0 {
             return;
         }
+        self.give_way(front);
         // A window can belong to another one and still have a place of its own in the list.
         let h = if self.st.wins.iter().any(|w| w.hwnd == front) { front } else { h };
         smooth_core::tasks::used(&mut self.recent, h);
@@ -1730,6 +1771,7 @@ impl App {
         st.silent = t.as_ref().filter(|t| !t.playing).map(|_| st.silent.unwrap_or_else(Instant::now));
         st.track = t;
         self.dirty |= topic::MEDIA;
+        self.look_for_video();
         self.lyrics();
         if self.st.track.is_none() && self.panel() == Some(&What::Player) {
             self.close(false);
@@ -1919,6 +1961,9 @@ impl App {
             Msg::Copied(c) => self.copied(c),
             Msg::Brought(all, text) => self.brought(all, text),
             Msg::Downloaded(d) => self.downloaded(d),
+            Msg::Load(n) => self.load_news(n),
+            Msg::Talk(n) => self.talk_news(n),
+            Msg::Tune(n) => self.tune_news(n),
             Msg::Dragged => self.drag_on(),
             Msg::Taken(yes) => self.taken(yes),
             Msg::Unheard(id) => {
@@ -2064,7 +2109,9 @@ impl App {
                 let last = std::mem::replace(&mut self.calendars_reminded_at, now);
                 self.remind_between(last, now, false);
             }
-            Msg::Github(_, v) => {
+            // Perhaps there is no network yet.
+            Msg::Github(_, None) => self.later(Tick::Github, 60_000),
+            Msg::Github(_, Some(v)) => {
                 if st.github != v {
                     st.github = v;
                     self.dirty |= topic::GITHUB;
@@ -2083,6 +2130,16 @@ impl App {
             }
             // Not at once, as many write in pieces.
             Msg::MoreLimits => self.after(Tick::Limits, 1000),
+            Msg::WinRust(o, wrong) => {
+                if st.winrust_options != o {
+                    st.winrust_options = o;
+                    self.dirty |= topic::VIEW;
+                }
+                if let Some(e) = wrong {
+                    self.say(tr("That did not work"), &e);
+                }
+            }
+            Msg::Pc(n) => self.pc_news(n),
             Msg::Release(a) => self.newest(a),
             Msg::Fetched(v) => {
                 if st.update.busy() {
@@ -2213,6 +2270,7 @@ impl App {
             self.cancel(Tick::Icons);
         }
         self.tray_pictures();
+        self.follow_settings();
     }
     /// Without transparency in Windows there is nothing to blur, and a contrast theme wants a plain background.
     fn solid(&self) -> bool {
@@ -2376,7 +2434,7 @@ impl App {
     }
     /// Whether a panel with the music card is open.
     pub fn music_card(&self) -> bool {
-        matches!(self.panel(), Some(What::Home | What::Player))
+        matches!(self.panel(), Some(What::Home | What::Player | What::Spotify))
     }
     fn sings(&self) -> bool {
         let read = self.music_card() && self.st.tab == Tab::Lyrics;
@@ -2756,6 +2814,7 @@ impl App {
         if self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Settings(_)) && self.covered.contains(&p.monitor) && wins::fullscreen(front) == Some(p.monitor)) {
             self.close(false);
         }
+        self.look_for_video();
         self.aside();
     }
     /// Show as much of the bar on each screen as is wanted there.
@@ -2980,17 +3039,26 @@ impl App {
         self.soft = true;
         self.dirty |= topic::VIEW;
     }
-    /// Say which of the tiles are being looked at. Nobody reads anything for the others.
+    /// Say which of the tiles, or of the same switches in the settings, are being looked at. Nobody reads anything for the others.
     fn watch(&mut self, panel: Option<&What>) {
         let main = matches!(panel, Some(What::Quick(Quick::Main)));
         let has = |t| main && self.st.cfg.quick.tiles.contains(&t);
-        let microphones = has(Tile::Microphones);
-        let net = net::Watch { hotspot: has(Tile::Hotspot), vpn: has(Tile::Vpn) || matches!(panel, Some(What::Quick(Quick::Vpn))) };
+        let microphones = has(Tile::Microphones) || matches!(panel, Some(What::Settings(Page::Sound)));
+        let network = matches!(panel, Some(What::Settings(Page::Network)));
+        let net = net::Watch { hotspot: has(Tile::Hotspot) || network, vpn: has(Tile::Vpn) || network || matches!(panel, Some(What::Quick(Quick::Vpn))) };
         if std::mem::replace(&mut self.microphones, microphones) != microphones {
             let _ = self.to.audio.send(audio::Cmd::WatchMicrophones(microphones));
         }
         if std::mem::replace(&mut self.watched, net) != net {
             let _ = self.to.net.send(net::Cmd::Watch(net));
+        }
+    }
+    /// The night light and the dark mode of Windows.
+    fn read_colours(&mut self) {
+        self.st.all_dark = util::all_dark();
+        // Until it is written down, our own change is the newer one.
+        if !self.waiting(Tick::Night) {
+            self.st.night = os::night::get();
         }
     }
     /// Have ready what a panel is going to show.
@@ -3018,6 +3086,7 @@ impl App {
                 }
             }
             What::Clips => self.open_clips(),
+            What::Spotify => self.open_tunes(),
             What::Home | What::Calendar => {
                 // Without the music card there would be no button to leave them.
                 if !self.st.cfg.home.media && self.st.tab == Tab::Lyrics {
@@ -3037,11 +3106,7 @@ impl App {
                     }
                     Quick::Main => {
                         self.look_for_drives();
-                        self.st.all_dark = util::all_dark();
-                        // Until it is written down, our own change is the newer one.
-                        if !self.waiting(Tick::Night) {
-                            self.st.night = os::night::get();
-                        }
+                        self.read_colours();
                         let _ = self.to.net.send(net::Cmd::Refresh);
                         // The tile names the one that is connected.
                         let _ = self.to.net.send(net::Cmd::Devices);
@@ -3053,6 +3118,7 @@ impl App {
             What::Weather => self.st.forecast = 0,
             What::Widget(Island::Wallpaper) => jobs::wallpapers(&self.link),
             What::Widget(Island::Ai) => self.after(Tick::Limits, 0),
+            What::Widget(Island::Github) => self.later(Tick::Github, 0),
             What::Widget(Island::ScreenTime) => {
                 self.st.screen_day = 0;
                 self.screen_time();
@@ -3063,14 +3129,31 @@ impl App {
                 self.looks = 0;
                 self.later(Tick::Stats, 0);
             }
-            What::Settings(_) => {
+            What::Settings(p) => {
                 self.st.drafts.remove(&Field::Find);
+                self.st.drafts.remove(&Field::Programs);
+                self.forget_password();
+                // A search finds these from every page. Screens take their time to answer, so they are asked again only for their own.
+                self.read_colours();
+                let _ = self.to.power.send(power::Pick::Refresh);
+                if *p == Page::Display || self.st.screens.is_empty() {
+                    let _ = self.to.light.send(power::Cmd::Refresh);
+                }
+                let _ = self.to.net.send(net::Cmd::Refresh);
+                self.read_pc(*p);
+                if matches!(p, Page::Network | Page::Bluetooth) {
+                    self.after(Tick::Rescan, 0);
+                }
                 let c = &self.st.cfg;
                 for (f, t) in [(Field::Name, &c.general.name), (Field::Words, &c.pill.words), (Field::Engine, &c.search.own), (Field::Github, &c.feeds.github)] {
                     self.st.drafts.insert(f, TextBox::new(t));
                 }
                 self.st.autostart = crate::install::autostart();
                 self.st.claude_ready = crate::install::claude_ready();
+                self.st.winrust = smooth_platform::winrust::parts();
+                if self.st.winrust != Default::default() {
+                    jobs::winrust(&self.link, None);
+                }
             }
             _ => {}
         }
@@ -3112,6 +3195,49 @@ impl App {
         self.before = 0;
         self.took_from_game = None;
         self.leave_to_game();
+    }
+    pub fn in_settings(&self) -> bool {
+        !self.soft && matches!(self.panel(), Some(What::Settings(_)))
+    }
+    /// Something else is about to open. The settings are a window of their own and stay; anything else closes.
+    pub fn open_beside(&mut self) {
+        if !self.in_settings() {
+            return self.close(false);
+        }
+        self.close_menu();
+        self.shown.tip = None;
+        self.commit_field();
+        self.set_field(None);
+        self.opening = Some(Instant::now() + Duration::from_secs(15));
+    }
+    /// The settings are above all other windows. They go behind one that was opened from them if it could not be seen otherwise.
+    fn give_way(&mut self, front: isize) {
+        let of = |h: isize| wins::pid(util::hwnd(h));
+        if self.ahead != 0 {
+            // What belongs to it, such as a question it asks, is above it anyway.
+            if wins::exists(self.ahead) && !wins::minimized(self.ahead) && of(front) == of(self.ahead) {
+                return;
+            }
+            self.come_forward();
+        }
+        self.opening.take_if(|t| *t < Instant::now());
+        if self.opening.is_none() || !self.in_settings() {
+            return;
+        }
+        let Some(monitor) = self.shown.panel.as_ref().map(|p| p.monitor) else { return };
+        let Some(s) = self.screens.iter_mut().find(|s| s.m.id == monitor) else { return };
+        let Some(r) = s.surface(Slot::Sheet).map(|x| x.rect) else { return };
+        let px = |v: f32| (v * s.scale) as i32;
+        let ours = (s.m.x + px(r.x), s.m.y + px(r.y), px(r.w), px(r.h));
+        if win::bounds(front).is_some_and(|w| hides(ours, w)) {
+            s.make_way(front);
+            self.ahead = front;
+        }
+    }
+    pub fn come_forward(&mut self) {
+        if self.ahead != 0 {
+            self.make_way(0);
+        }
     }
     /// While the switcher is open a click anywhere is about it, on every screen. It has no focus to lose that would tell of
     /// a click beside it.
@@ -3417,6 +3543,7 @@ impl App {
     /// What a tray icon opens may lie where the bar is, and not all of it stays on top by itself. The bar goes below it, but
     /// not below a window that is there to stay.
     fn make_way(&mut self, front: isize) {
+        self.ahead = 0;
         let menu = self.tray_menu.as_ref().filter(|m| m.focus == MenuFocus::App && !wins::stays(front));
         for s in &mut self.screens {
             s.make_way(if menu.is_some_and(|m| m.input == s.input) { front } else { 0 });
@@ -3742,6 +3869,12 @@ impl App {
         }
         self.unsaved.config = true;
         self.after(Tick::Save, 400);
+        if (was.discord.call, &was.discord.app) != (now.discord.call, &now.discord.app) {
+            self.follow_call(false);
+        }
+        if was.spotify.app != now.spotify.app {
+            self.follow_tunes(false);
+        }
         if was.look != now.look || was.general.language != now.general.language || was.bar.round_icons != now.bar.round_icons {
             if was.look.font != now.look.font {
                 self.gfx.shared.set_family(&now.look.font);
@@ -3776,6 +3909,7 @@ impl App {
             // A slider changes it many times in a row.
             self.later(Tick::Settled, 300);
         }
+        self.follow_settings();
         if !now.alerts.shots || !now.feeds.clipboard {
             self.drop_shot();
         }
@@ -3917,6 +4051,9 @@ impl App {
         if u.stash {
             ok &= serde_json::to_vec(&st.stash).is_ok_and(|b| to.write(file(STASH), b, vault::seal).is_ok());
         }
+        if u.loads {
+            ok &= serde_json::to_vec(&st.loads.all).is_ok_and(|b| to.write(file(crate::loads::FILE), b, vault::seal).is_ok());
+        }
         if u.screen {
             ok &= to.save(file(SCREEN), &st.screen).is_ok();
         }
@@ -3937,6 +4074,7 @@ impl App {
             Some(TODOS) => u.todos = true,
             Some(OWN) => u.own = true,
             Some(STASH) => u.stash = true,
+            Some(crate::loads::FILE) => u.loads = true,
             Some(SCREEN) => u.screen = true,
             Some(HABITS) => u.habits = true,
             _ => return,
@@ -3954,6 +4092,9 @@ impl App {
     }
     fn leave(&mut self) {
         self.end_peek();
+        self.st.pc.enlarged = None;
+        self.close_video();
+        smooth_platform::quiet::keep(&[]);
         wins::let_banner();
         // From now on nobody is told that this copy is running, so another one can take its place.
         win::destroy(self.host);
@@ -3973,6 +4114,28 @@ impl App {
 
     // For the parts of the program that live in other files.
 
+    /// Whether a game or a film has the screen, so that nothing may lie over it.
+    pub fn covers_all(&self) -> bool {
+        self.game || !self.covered.is_empty()
+    }
+    /// The screen without the bar, the gap to leave there, its scale, and where something stands that belongs to the pill: the middle of
+    /// its lower edge, or of its upper one with a bar at the top.
+    pub fn room_for_video(&self) -> Option<VideoRoom> {
+        let here = self.here();
+        let s = self.screens.iter().find(|s| s.m.id == here).or(self.screens.first())?;
+        let (l, t, r, b) = s.area(&self.st);
+        let gap = (10.0 * s.scale) as i32;
+        let mut room = windows::Win32::Foundation::RECT { left: s.m.x, top: s.m.y, right: s.m.x + s.m.w, bottom: s.m.y + s.m.h };
+        match s.edge {
+            Edge::Top => room.top = b,
+            Edge::Bottom => room.bottom = t,
+            Edge::Left => room.left = r,
+            Edge::Right => room.right = l,
+        }
+        let middle = s.m.x + s.m.w / 2;
+        let foot = if s.edge == Edge::Top { (middle, room.top + gap, false) } else { (middle, room.bottom - gap, true) };
+        Some((room, gap, s.scale, foot))
+    }
     pub fn link_host(&self) -> isize {
         self.host
     }
@@ -3996,6 +4159,11 @@ fn may_come_later(code: u32, on_bar: bool) -> bool {
 /// While already stepped aside, keep hands off as long as a native Windows shell overlay (Start
 /// menu, Search, Task View) holds foreground focus so a second `Win` press closes the native menu
 /// instead of opening Smooth's bar and Start menu underneath it.
+/// Whether the first of two boxes (`x, y, width, height`) would cover more than half of the second.
+fn hides(a: (i32, i32, i32, i32), b: (i32, i32, i32, i32)) -> bool {
+    let both = |p: i32, w: i32, q: i32, v: i32| ((p + w).min(q + v) - p.max(q)).max(0) as i64;
+    both(a.0, a.2, b.0, b.2) * both(a.1, a.3, b.1, b.3) * 2 > b.2 as i64 * b.3 as i64
+}
 fn step_aside_game(enabled: bool, was_game: bool, covered: bool, front_is_game: bool, front_is_shell_overlay: bool) -> bool {
     enabled && (covered && front_is_game || was_game && front_is_shell_overlay)
 }
@@ -4227,6 +4395,14 @@ mod tests {
         assert_eq!((seen(&[]), seen(&[2])), (vec![2, 3], vec![3]));
     }
 
+    #[test]
+    fn the_settings_hide_a_small_window_but_not_a_large_one() {
+        let settings = (520, 130, 880, 840);
+        // A question for a file in the middle, and the settings of another program.
+        assert!(hides(settings, (560, 250, 800, 500)) && hides(settings, (460, 150, 1000, 800)));
+        // One that fills the screen, one beside it, and one on another screen.
+        assert!(!hides(settings, (0, 0, 1920, 1140)) && !hides(settings, (0, 100, 600, 600)) && !hides(settings, (2000, 130, 880, 840)));
+    }
     #[test]
     fn step_aside_survives_native_start_menu_until_focus_leaves() {
         // Enter game mode when a fullscreen game covers a screen.
